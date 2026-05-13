@@ -87,7 +87,7 @@ export class MessagingService implements OnDestroy {
     }
 
     /**
-     * Get conversation details including the other participant's information
+     * Get conversation detailinformations including the other participant's 
      */
     async getConversationDetails(
         conversationId: string
