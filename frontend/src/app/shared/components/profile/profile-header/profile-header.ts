@@ -62,12 +62,18 @@ export class ProfileHeader implements OnChanges {
     const me = this.userService.currentUser();
     if (!me || !this.profile?.space_id) return;
 
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('join_spaces')
       .select('user_id')
       .eq('user_id', me.userID)
       .eq('space_id', this.profile.space_id)
       .maybeSingle();
+
+    if (error) {
+      console.error('[CheckIfMember]', error);
+      this.isMember = false;
+      return;
+    }
 
     this.isMember = !!data;
   }
@@ -79,12 +85,16 @@ export class ProfileHeader implements OnChanges {
     this.isJoining = true;
 
     try {
-      await supabase
+      const { error } = await supabase
         .from('join_spaces')
         .insert({
           user_id: me.userID,
           space_id: this.profile.space_id
         });
+
+      if (error) {
+        throw error;
+      }
 
       this.isMember = true;
     } catch (err) {
@@ -102,11 +112,15 @@ export class ProfileHeader implements OnChanges {
     this.isJoining = true;
 
     try {
-      await supabase
+      const { error } = await supabase
         .from('join_spaces')
         .delete()
         .eq('user_id', me.userID)
         .eq('space_id', this.profile.space_id);
+
+      if (error) {
+        throw error;
+      }
 
       this.isMember = false;
     } catch (err) {
