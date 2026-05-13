@@ -173,7 +173,7 @@ export class Profile implements OnInit, OnDestroy {
         .eq('status', 'accepted');
 
       const followersDisplay = (followersData || []).map((f: any) => {
-        const follower = Array.isArray(f.follower) ? f.follower[0] : f.follower;
+        const follower = Array.isArray(f.requester) ? f.requester[0] : f.requester;
         return {
           id: follower?.user_id || f.requester_id,
           name: follower?.full_name || 'Unknown',
@@ -196,7 +196,7 @@ export class Profile implements OnInit, OnDestroy {
         .eq('status', 'accepted');
 
       const followingDisplay = (followingData || []).map((f: any) => {
-        const followed = Array.isArray(f.followed) ? f.followed[0] : f.followed;
+        const followed = Array.isArray(f.requested) ? f.requested[0] : f.requested;
         return {
           id: followed?.user_id || f.requested_id,
           name: followed?.full_name || 'Unknown',
