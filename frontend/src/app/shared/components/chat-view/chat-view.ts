@@ -160,6 +160,19 @@ export class ChatView implements OnChanges, AfterViewChecked, OnDestroy {
     const payload = this.text?.trim();
     if (!payload || !this.thread) return;
 
+    if (!this.convId) {
+      try {
+        this.convId = (this.thread as any).conversationId;
+        if (!this.convId) {
+          this.convId = await this.messaging.findOrCreateConversation(this.thread.id);
+          (this.thread as any).conversationId = this.convId;
+        }
+      } catch (err) {
+        console.error('Failed to ensure conversation before send', err);
+        return;
+      }
+    }
+
     const tempId = `tmp-${Date.now()}`;
     const temp: Message = {
       id: tempId,
