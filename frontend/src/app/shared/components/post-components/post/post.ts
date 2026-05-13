@@ -449,14 +449,24 @@ async loadComments(): Promise<void> {
     }
 
     this.normalizeAuthorFromPayload();
-    await this.ensureAuthorLoaded();
-    await this.refreshFollowState();
-    await this.refreshLikeState();
+    const initializers: Promise<void>[] = [
+      this.ensureAuthorLoaded(),
+      this.loadPostMedia(),
+    ];
 
-    // Load attached media
-    await this.loadPostMedia();
-    await this.loadLikeCount();
-    await this.loadComments();
+    if (this.show === 0) {
+      initializers.push(this.refreshFollowState());
+    }
+
+    if ((this.post as any)?.userHasLiked === undefined) {
+      initializers.push(this.refreshLikeState());
+    }
+
+    if (this.post?.reactions?.['like'] === undefined) {
+      initializers.push(this.loadLikeCount());
+    }
+
+    await Promise.all(initializers);
   }
 
   ngOnDestroy(): void {
@@ -481,6 +491,8 @@ async loadComments(): Promise<void> {
     console.log('Post ID:', flurrId);
     console.log('Current comments:', this.post?.commentsCount);
     console.log('Current user from @Input:', this.currentUser);
+
+    await this.loadComments();
     
     // Get current user info if not already available
     let userInfo = this.currentUser;

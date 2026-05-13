@@ -3,7 +3,6 @@ import { DefaultLayout } from './layouts/default-layout/default-layout';
 import { SimpleLayout } from './layouts/simple-layout/simple-layout';
 import { AuthGuard } from './core/auth/auth.guard';
 import { NoAuthGuard } from './core/auth/no-auth.guard';
-import { FlurrDetailComponent } from './features/flurr-detail/flurr-detail';
 
 export const routes: Routes = [
   {
@@ -49,7 +48,7 @@ export const routes: Routes = [
       },
       {
         path: 'flurr/:id',
-        component: FlurrDetailComponent,
+        loadComponent: () => import('./features/flurr-detail/flurr-detail').then(m => m.FlurrDetailComponent),
         title: 'Post - Flairr'
       },
     ]

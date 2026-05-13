@@ -17,8 +17,10 @@ export class AuthGuard implements CanActivate {
       return true;
     }
 
-    console.debug('[AuthGuard] canActivate: waiting for session restore');
-    await this.authService.waitForSessionRestore(800);
+    if (!this.authService.session()) {
+      console.debug('[AuthGuard] canActivate: waiting for session restore');
+      await this.authService.waitForSessionRestore(800);
+    }
 
     // Now check auth state
     const loggedIn = await this.authService.checkAuth();
