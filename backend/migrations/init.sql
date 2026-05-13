@@ -5,6 +5,8 @@ CREATE TABLE IF NOT EXISTS users (
   full_name text,
   email text UNIQUE,
   hashed_password text,
+  country text,
+  birthdate date,
   bio text,
   avatar_img text,
   cover_img text,
@@ -88,8 +90,6 @@ CREATE TABLE IF NOT EXISTS comments (
   CONSTRAINT fk_comments_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE SET NULL
 );
 
-/*-- Flurr-action
--- this table in your original schema mixed likes/comments; we keep fields provided
 CREATE TABLE IF NOT EXISTS flurr_action (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid,
@@ -100,7 +100,7 @@ CREATE TABLE IF NOT EXISTS flurr_action (
   CONSTRAINT fk_flurr_action_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
   CONSTRAINT fk_flurr_action_flurr FOREIGN KEY (flurr_id) REFERENCES flurrs(flurr_id) ON DELETE CASCADE,
   CONSTRAINT fk_flurr_action_comment FOREIGN KEY (comment_id) REFERENCES comments(comment_id) ON DELETE CASCADE
-);*/
+);
 
 CREATE TABLE IF NOT EXISTS likes (
   user_id uuid NOT NULL,
@@ -127,6 +127,7 @@ CREATE TABLE IF NOT EXISTS comment_actions (
 
 -- Request-follow
 CREATE TABLE IF NOT EXISTS request_follow (
+  id uuid UNIQUE DEFAULT gen_random_uuid(),
   requester_id uuid NOT NULL,
   requested_id uuid NOT NULL,
   status text, -- e.g. 'pending','accepted','rejected'
@@ -156,11 +157,34 @@ CREATE TABLE IF NOT EXISTS friends (
 );
 
 -- Messages (main message table)
+CREATE TABLE IF NOT EXISTS conversations (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  created_at timestamptz DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS participants (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  conversation_id uuid NOT NULL,
+  user_id uuid NOT NULL,
+  other_user_id uuid,
+  joined_at timestamptz DEFAULT now(),
+  CONSTRAINT fk_participants_conversation FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE,
+  CONSTRAINT fk_participants_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+  CONSTRAINT fk_participants_other_user FOREIGN KEY (other_user_id) REFERENCES users(user_id) ON DELETE SET NULL,
+  CONSTRAINT uq_participants_conversation_user UNIQUE (conversation_id, user_id)
+);
+
 CREATE TABLE IF NOT EXISTS messages (
-  message_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  message_id uuid UNIQUE DEFAULT gen_random_uuid(),
+  conversation_id uuid,
+  author_id uuid,
   content text,
+  created_at timestamptz DEFAULT now(),
   date_msg timestamptz DEFAULT now(),
-  status text  -- e.g. 'sent','delivered','read'
+  status text,  -- e.g. 'sent','delivered','read'
+  CONSTRAINT fk_messages_conversation FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE,
+  CONSTRAINT fk_messages_author FOREIGN KEY (author_id) REFERENCES users(user_id) ON DELETE CASCADE
 );
 
 -- Texte-msg (mapping between sender/receiver and message)
@@ -173,6 +197,17 @@ CREATE TABLE IF NOT EXISTS texte_msg (
   CONSTRAINT fk_texte_msg_sender FOREIGN KEY (sender_id) REFERENCES users(user_id) ON DELETE CASCADE,
   CONSTRAINT fk_texte_msg_receiver FOREIGN KEY (receiver_id) REFERENCES users(user_id) ON DELETE CASCADE,
   CONSTRAINT fk_texte_msg_message FOREIGN KEY (msg_id) REFERENCES messages(message_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS conversation_reads (
+  user_id uuid NOT NULL,
+  conversation_id uuid NOT NULL,
+  last_read_at timestamptz DEFAULT now(),
+  last_read_message_id uuid,
+  PRIMARY KEY (user_id, conversation_id),
+  CONSTRAINT fk_conversation_reads_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+  CONSTRAINT fk_conversation_reads_conversation FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE,
+  CONSTRAINT fk_conversation_reads_message FOREIGN KEY (last_read_message_id) REFERENCES messages(id) ON DELETE SET NULL
 );
 
 CREATE TABLE IF NOT EXISTS notifications (
@@ -210,5 +245,5 @@ CREATE TABLE IF NOT EXISTS notifications (
     FOREIGN KEY (request_id) REFERENCES request_follow(id) ON DELETE SET NULL,
 
   CONSTRAINT fk_notifications_message
-    FOREIGN KEY (message_id) REFERENCES messages(message_id) ON DELETE SET NULL
+    FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE SET NULL
 );

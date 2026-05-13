@@ -102,7 +102,7 @@ export class AuthService {
         .from('users')
         .select('user_id, email')
         .eq('email', signupData.email)
-        .single();
+        .maybeSingle();
 
       if (existingUser) {
         throw new Error('This email is already registered. Please login instead.');
@@ -259,7 +259,7 @@ export class AuthService {
     const { data, error } = await supabase
       .from('users')
       .select('*')
-      .eq('id', userId)
+      .eq('user_id', userId)
       .single();
 
     if (error) {

@@ -21,8 +21,10 @@ router.post('/image', upload.single('file'), async (req, res) => {
     if (error) throw error;
 
     // Get public URL (if bucket is public)
-    const { publicURL } = supabaseAdmin.storage.from(bucket).getPublicUrl(fileName);
-    res.json({ path: data.path, publicURL });
+    const {
+      data: { publicUrl },
+    } = supabaseAdmin.storage.from(bucket).getPublicUrl(fileName);
+    res.json({ path: data.path, publicUrl });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: err.message });
