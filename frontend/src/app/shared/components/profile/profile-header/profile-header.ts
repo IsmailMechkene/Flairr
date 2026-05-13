@@ -157,8 +157,9 @@ export class ProfileHeader implements OnChanges {
     }
 
     // SPACE PROFILE
-    if (p.space_id && p.owner_id) {
-      return p.owner_id === me.userID;
+    if (p.space_id) {
+      const ownerId = p.space_owner ?? p.owner_id ?? null;
+      return ownerId === me.userID;
     }
 
     return false;

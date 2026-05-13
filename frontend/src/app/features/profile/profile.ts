@@ -227,7 +227,7 @@ export class Profile implements OnInit, OnDestroy {
         .eq('space_owner', targetId);
 
       const { data: joinedSpaces } = await supabase
-        .from('spaces')
+        .from('join_spaces')
         .select(`
           space_id,
           space:space_id(space_id, space_name, space_bio, avatar_img, space_owner)

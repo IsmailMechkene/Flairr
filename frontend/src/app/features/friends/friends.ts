@@ -226,6 +226,13 @@ export class Friends implements OnInit {
             userId
         );
 
-        this.router.navigate(['/messages', convoId]);
+        await this.router.navigate(['/messages'], {
+            state: {
+                openConversation: {
+                    id: userId,
+                    conversationId: convoId
+                }
+            }
+        });
     }
 }
