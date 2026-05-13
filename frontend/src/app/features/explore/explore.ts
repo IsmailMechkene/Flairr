@@ -331,7 +331,17 @@ console.log("FEED AUTHOR IDS =", excludedAuthorIds);
   async followUser(userId: string) {
     const uid = await this.getUid();
     if (!uid) return;
-    await supabase.from('friends').insert([{ follower_id: uid, followed_id: userId }]);
+    const acceptedAt = new Date().toISOString();
+    await supabase.from('request_follow').upsert([{
+      requester_id: uid,
+      requested_id: userId,
+      status: 'accepted',
+      responded_at: acceptedAt
+    }], { onConflict: 'requester_id,requested_id' });
+    await supabase.from('friends').upsert(
+      [{ follower_id: uid, followed_id: userId }],
+      { onConflict: 'follower_id,followed_id' }
+    );
     this.friendsSuggestions = this.friendsSuggestions.filter(u => u.id !== userId);
   }
 

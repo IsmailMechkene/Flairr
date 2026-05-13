@@ -585,14 +585,24 @@ async loadComments(): Promise<void> {
     (this.post as any).author.isFollowed = true;
 
     try {
+      const acceptedAt = new Date().toISOString();
       const { error } = await supabase
-        .from('friends')
-        .insert([{ follower_id: uid, followed_id: posterId }]);
+        .from('request_follow')
+        .upsert([{
+          requester_id: uid,
+          requested_id: posterId,
+          status: 'accepted',
+          responded_at: acceptedAt
+        }], { onConflict: 'requester_id,requested_id' });
       
       if (error) {
         console.warn('onFollow error', error);
         (this.post as any).author.isFollowed = false;
       } else {
+        await supabase.from('friends').upsert(
+          [{ follower_id: uid, followed_id: posterId }],
+          { onConflict: 'follower_id,followed_id' }
+        );
         this.postChanged.emit();
       }
     } catch (err) {
@@ -617,14 +627,18 @@ async loadComments(): Promise<void> {
 
     try {
       const { error } = await supabase
-        .from('friends')
+        .from('request_follow')
         .delete()
-        .match({ follower_id: uid, followed_id: posterId });
+        .match({ requester_id: uid, requested_id: posterId });
       
       if (error) {
         console.warn('onUnfollow error', error);
         (this.post as any).author.isFollowed = true;
       } else {
+        await supabase
+          .from('friends')
+          .delete()
+          .match({ follower_id: uid, followed_id: posterId });
         this.postChanged.emit();
       }
     } catch (err) {

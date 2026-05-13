@@ -1,15 +1,8 @@
-// src/app/services/messaging.service.ts
 import { Injectable, NgZone, OnDestroy } from '@angular/core';
-import { createClient, SupabaseClient, RealtimeChannel } from '@supabase/supabase-js';
 import { Observable, Subject } from 'rxjs';
-import { environment } from '../../../environments/environment';
+import { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 
-import {
-    Contact,
-    Message,
-    DbMessageRow,
-    DbUserRow,
-} from '../../shared/model/messaging.models';
+import { Contact, DbMessageRow, DbUserRow, Message } from '../../shared/model/messaging.models';
 import { SupabaseService } from './supabase.service';
 
 @Injectable({ providedIn: 'root' })
@@ -23,7 +16,6 @@ export class MessagingService implements OnDestroy {
     private maxChannelRetries = 3;
     private pendingRetries = new Set<string>();
 
-    // Subject to emit contact updates (new messages, read status changes)
     private contactUpdates$ = new Subject<{ conversationId: string; update: Partial<Contact> }>();
 
     constructor(
@@ -31,16 +23,8 @@ export class MessagingService implements OnDestroy {
         private supabaseService: SupabaseService
     ) {
         this.supabase = this.supabaseService.client;
-
-        // optional, only for debugging
-        try {
-            (window as any).supabase = this.supabase;
-        } catch {}
     }
 
-    /**
-     * Observable to listen for contact updates
-     */
     get contactUpdates(): Observable<{ conversationId: string; update: Partial<Contact> }> {
         return this.contactUpdates$.asObservable();
     }
@@ -48,8 +32,10 @@ export class MessagingService implements OnDestroy {
     async getCurrentUserId(): Promise<string> {
         const { data, error } = await this.supabase.auth.getUser();
         if (error) throw error;
+
         const user = data?.user;
         if (!user) throw new Error('No authenticated user found');
+
         return user.id;
     }
 
@@ -59,6 +45,7 @@ export class MessagingService implements OnDestroy {
             console.error('AUTH ERROR:', error);
             return null;
         }
+
         return data.user;
     }
 
@@ -78,25 +65,21 @@ export class MessagingService implements OnDestroy {
                 this.userCache.set(userId, null);
                 return null;
             }
+
             this.userCache.set(userId, data);
             return data;
-        } catch (err) {
+        } catch {
             this.userCache.set(userId, null);
             return null;
         }
     }
 
-    /**
-     * Get conversation detailinformations including the other participant's 
-     */
     async getConversationDetails(
         conversationId: string
     ): Promise<{ otherUser: DbUserRow; conversationId: string } | null> {
         try {
             const currentUserId = await this.getCurrentUserId();
-            if (!currentUserId) return null;
 
-            // Get the other user directly from participants table
             const { data: participant, error: participantErr } = await this.supabase
                 .from('participants')
                 .select('other_user_id')
@@ -105,37 +88,23 @@ export class MessagingService implements OnDestroy {
                 .single();
 
             if (participantErr) throw participantErr;
-            if (!participant?.other_user_id) {
-                console.warn('No other_user_id found for conversation', conversationId);
-                return null;
-            }
+            if (!participant?.other_user_id) return null;
 
-            const otherUserId = participant.other_user_id;
-
-            // Fetch other user's details
             const { data: otherUser, error: userErr } = await this.supabase
                 .from('users')
                 .select('user_id, full_name, avatar_img')
-                .eq('user_id', otherUserId)
+                .eq('user_id', participant.other_user_id)
                 .single();
 
             if (userErr) throw userErr;
 
-            return {
-                otherUser,
-                conversationId
-            };
+            return { otherUser, conversationId };
         } catch (err) {
             console.error('Error getting conversation details:', err);
             return null;
         }
     }
 
-
-
-    /**
-     * Mark a conversation as read by the current user
-     */
     async markConversationAsRead(conversationId: string): Promise<void> {
         try {
             const currentUserId = await this.getCurrentUserId();
@@ -154,28 +123,24 @@ export class MessagingService implements OnDestroy {
 
             const { error: upsertErr } = await this.supabase
                 .from('conversation_reads')
-                .upsert({
-                    user_id: currentUserId,
-                    conversation_id: conversationId,
-                    last_read_at: new Date().toISOString(),
-                    last_read_message_id: latestMsg?.id || null
-                }, {
-                    onConflict: 'user_id,conversation_id'
-                });
+                .upsert(
+                    {
+                        user_id: currentUserId,
+                        conversation_id: conversationId,
+                        last_read_at: new Date().toISOString(),
+                        last_read_message_id: latestMsg?.id || null
+                    },
+                    { onConflict: 'user_id,conversation_id' }
+                );
 
             if (upsertErr) {
                 console.error('Error marking conversation as read:', upsertErr);
-            } else {
-                console.log('✅ Marked conversation as read:', conversationId);
             }
         } catch (err) {
             console.error('Error in markConversationAsRead:', err);
         }
     }
 
-    /**
-     * Get unread message count for a specific conversation
-     */
     async getUnreadCount(conversationId: string): Promise<number> {
         try {
             const currentUserId = await this.getCurrentUserId();
@@ -230,7 +195,6 @@ export class MessagingService implements OnDestroy {
 
     async fetchConversations(): Promise<Contact[]> {
         const currentUserId = await this.getCurrentUserId();
-        console.log('🔍 Current User ID:', currentUserId);
 
         const { data: parts, error: partsErr } = await this.supabase
             .from('participants')
@@ -241,7 +205,6 @@ export class MessagingService implements OnDestroy {
         if (!parts || parts.length === 0) return [];
 
         const convIds = Array.from(new Set(parts.map((p: any) => p.conversation_id)));
-        console.log('📋 Conversation IDs:', convIds);
 
         const contacts: Contact[] = await Promise.all(
             convIds.map(async (convId: string) => {
@@ -252,38 +215,35 @@ export class MessagingService implements OnDestroy {
 
                 if (allPartsErr) throw allPartsErr;
 
-                const otherUserIds = allParticipants
-                    ?.map((p: any) => p.user_id)
-                    .filter((uid: string) => uid !== currentUserId) || [];
-
-                console.log(`👥 Conversation ${convId}:`, {
-                    allParticipants: allParticipants?.map(p => p.user_id),
-                    currentUserId,
-                    otherUserIds
-                });
+                const otherUserIds =
+                    allParticipants
+                        ?.map((p: any) => p.user_id)
+                        .filter((uid: string) => uid !== currentUserId) || [];
 
                 const otherUserId = otherUserIds.length > 0 ? otherUserIds[0] : currentUserId;
 
-                let otherUser: DbUserRow = { user_id: otherUserId, full_name: null, avatar_img: null };
+                let otherUser: DbUserRow = {
+                    user_id: otherUserId,
+                    full_name: null,
+                    avatar_img: null
+                };
+
                 try {
-                    const { data: users, error: userErr } = await this.supabase
+                    const { data: userRow, error: userErr } = await this.supabase
                         .from('users')
                         .select('user_id, full_name, avatar_img')
                         .eq('user_id', otherUserId)
                         .limit(1)
                         .single();
 
-                    console.log(`👤 Other user details for ${otherUserId}:`, users);
-
-                    if (!userErr && users) {
-                        otherUser = users;
-                        this.userCache.set(otherUserId, users);
-                    } else {
-                        console.warn('⚠️ Could not fetch user details:', userErr);
+                    if (!userErr && userRow) {
+                        otherUser = userRow;
+                        this.userCache.set(otherUserId, userRow);
                     }
-                } catch (err) {
-                    console.error('❌ Error fetching user:', err);
-                    if (!this.userCache.has(otherUserId)) this.userCache.set(otherUserId, null);
+                } catch {
+                    if (!this.userCache.has(otherUserId)) {
+                        this.userCache.set(otherUserId, null);
+                    }
                 }
 
                 const { data: lastMsgRows, error: lastErr } = await this.supabase
@@ -294,24 +254,20 @@ export class MessagingService implements OnDestroy {
                     .limit(1);
 
                 if (lastErr) throw lastErr;
-                const lastMsg = lastMsgRows && lastMsgRows.length ? lastMsgRows[0] : null;
 
+                const lastMsg = lastMsgRows && lastMsgRows.length ? lastMsgRows[0] : null;
                 const unreadCount = await this.getUnreadCount(convId);
 
-                const contact: Contact = {
+                return {
                     id: otherUser.user_id,
                     name: otherUser.full_name ?? otherUser.user_id,
                     avatar: otherUser.avatar_img ?? null,
                     lastMessage: lastMsg?.content ?? null,
-                    unreadCount: unreadCount,
+                    unreadCount,
                     lastAt: lastMsg?.created_at ?? null,
                     online: false,
                     conversationId: convId
                 };
-
-                console.log('✅ Built contact:', contact);
-
-                return contact;
             })
         );
 
@@ -321,143 +277,93 @@ export class MessagingService implements OnDestroy {
             return tb - ta;
         });
 
-        console.log('📇 Final contacts list:', contacts);
-
         return contacts;
     }
 
-    // messaging.service.ts - FIXED findOrCreateConversation method
-// Remplacez cette méthode dans votre fichier existant
+    async findOrCreateConversation(otherUserId: string): Promise<string> {
+        try {
+            const currentUserId = await this.getCurrentUserId();
 
-async findOrCreateConversation(otherUserId: string): Promise<string> {
-  console.log('=== findOrCreateConversation START ===');
-  console.log('1. Other user ID:', otherUserId);
+            if (!currentUserId) {
+                throw new Error('No authenticated user');
+            }
 
-  try {
-    // Get current user ID
-    const currentUserId = await this.getCurrentUserId();
-    console.log('2. Current user ID:', currentUserId);
+            if (currentUserId === otherUserId) {
+                throw new Error('Cannot create conversation with yourself');
+            }
 
-    if (!currentUserId) {
-      throw new Error('No authenticated user');
+            const { data: rows, error: participantsError } = await this.supabase
+                .from('participants')
+                .select('conversation_id, user_id')
+                .in('user_id', [currentUserId, otherUserId]);
+
+            if (participantsError) {
+                throw participantsError;
+            }
+
+            const convMap = new Map<string, Set<string>>();
+            (rows ?? []).forEach((row: any) => {
+                const users = convMap.get(row.conversation_id) ?? new Set<string>();
+                users.add(row.user_id);
+                convMap.set(row.conversation_id, users);
+            });
+
+            for (const [convId, userSet] of convMap.entries()) {
+                if (userSet.has(currentUserId) && userSet.has(otherUserId)) {
+                    return convId;
+                }
+            }
+
+            const { data: conversation, error: conversationError } = await this.supabase
+                .from('conversations')
+                .insert({ created_at: new Date().toISOString() })
+                .select('id')
+                .single();
+
+            if (conversationError) {
+                throw conversationError;
+            }
+
+            if (!conversation?.id) {
+                throw new Error('No conversation ID returned from insert');
+            }
+
+            const conversationId = conversation.id;
+            const participants = [
+                {
+                    conversation_id: conversationId,
+                    user_id: currentUserId,
+                    other_user_id: otherUserId,
+                    joined_at: new Date().toISOString()
+                },
+                {
+                    conversation_id: conversationId,
+                    user_id: otherUserId,
+                    other_user_id: currentUserId,
+                    joined_at: new Date().toISOString()
+                }
+            ];
+
+            const { error: insertError } = await this.supabase
+                .from('participants')
+                .insert(participants);
+
+            if (insertError) {
+                await this.supabase
+                    .from('conversations')
+                    .delete()
+                    .eq('id', conversationId);
+
+                throw insertError;
+            }
+
+            return conversationId;
+        } catch (error) {
+            console.error('Failed to find or create conversation:', error);
+            throw error;
+        }
     }
 
-    if (currentUserId === otherUserId) {
-      throw new Error('Cannot create conversation with yourself');
-    }
-
-    // Check if conversation already exists
-    console.log('3. Checking existing conversations...');
-    
-    const { data: rows, error: pErr } = await this.supabase
-      .from('participants')
-      .select('conversation_id, user_id')
-      .in('user_id', [currentUserId, otherUserId]);
-
-    if (pErr) {
-      console.error('❌ Error fetching participants:', pErr);
-      throw pErr;
-    }
-
-    console.log('4. Participants found:', rows);
-
-    // Group by conversation_id
-    const convMap = new Map<string, Set<string>>();
-    (rows ?? []).forEach((r: any) => {
-      const set = convMap.get(r.conversation_id) ?? new Set<string>();
-      set.add(r.user_id);
-      convMap.set(r.conversation_id, set);
-    });
-
-    console.log('5. Conversation map:', Array.from(convMap.entries()));
-
-    // Find conversation that has both users
-    for (const [convId, userSet] of convMap.entries()) {
-      if (userSet.has(currentUserId) && userSet.has(otherUserId)) {
-        console.log('✅ Found existing conversation:', convId);
-        console.log('=== findOrCreateConversation END (existing) ===');
-        return convId;
-      }
-    }
-
-    // No existing conversation - create new one
-    console.log('6. No existing conversation found, creating new...');
-
-    const { data: convData, error: convErr } = await this.supabase
-      .from('conversations')
-      .insert({
-        created_at: new Date().toISOString()
-      })
-      .select('id')
-      .single();
-
-    if (convErr) {
-      console.error('❌ Error creating conversation:', convErr);
-      throw convErr;
-    }
-
-    if (!convData || !convData.id) {
-      throw new Error('No conversation ID returned from insert');
-    }
-
-    const newConvId: string = convData.id;
-    console.log('7. New conversation created:', newConvId);
-
-    // Insert participants
-    console.log('8. Inserting participants...');
-    
-    const inserts = [
-      { 
-        conversation_id: newConvId, 
-        user_id: currentUserId,
-        other_user_id: otherUserId,
-        joined_at: new Date().toISOString()
-      },
-      { 
-        conversation_id: newConvId, 
-        user_id: otherUserId,
-        other_user_id: currentUserId,
-        joined_at: new Date().toISOString()
-      }
-    ];
-
-    const { error: insErr } = await this.supabase
-      .from('participants')
-      .insert(inserts);
-
-    if (insErr) {
-      console.error('❌ Error inserting participants:', insErr);
-      
-      // Try to clean up the conversation
-      try {
-        await this.supabase
-          .from('conversations')
-          .delete()
-          .eq('id', newConvId);
-        console.log('🧹 Cleaned up failed conversation');
-      } catch (cleanupErr) {
-        console.error('Failed to cleanup conversation:', cleanupErr);
-      }
-      
-      throw insErr;
-    }
-
-    console.log('✅ Participants inserted successfully');
-    console.log('=== findOrCreateConversation END (created) ===');
-    
-    return newConvId;
-
-  } catch (error: any) {
-    console.error('❌ findOrCreateConversation ERROR:', error);
-    console.error('Error details:', {
-      message: error?.message,
-      code: error?.code,
-      details: error?.details,
-      hint: error?.hint
-    });
-    throw error;
-  }
-}
     async fetchMessages(convId: string, limit = 100): Promise<Message[]> {
         const { data: rows, error } = await this.supabase
             .from('messages')
@@ -467,12 +373,12 @@ async findOrCreateConversation(otherUserId: string): Promise<string> {
             .limit(limit);
 
         if (error) throw error;
+
         const msgRows: DbMessageRow[] = rows ?? [];
+        const authorIds = Array.from(new Set(msgRows.map((m) => m.author_id)));
+        await Promise.all(authorIds.map((id) => this.fetchUserCached(id)));
 
-        const authorIds = Array.from(new Set(msgRows.map(m => m.author_id)));
-        await Promise.all(authorIds.map(id => this.fetchUserCached(id)));
-
-        let usersById: Record<string, DbUserRow> = {};
+        const usersById: Record<string, DbUserRow> = {};
         if (authorIds.length) {
             const { data: users, error: usersErr } = await this.supabase
                 .from('users')
@@ -480,24 +386,23 @@ async findOrCreateConversation(otherUserId: string): Promise<string> {
                 .in('user_id', authorIds);
 
             if (usersErr) throw usersErr;
-            for (const u of users ?? []) {
-                usersById[u.user_id] = u;
+
+            for (const user of users ?? []) {
+                usersById[user.user_id] = user;
             }
         }
 
         const currentUserId = await this.getCurrentUserId();
-        const uiMessages: Message[] = msgRows.map(r => ({
-            id: r.id,
-            conversation_id: r.conversation_id,
-            authorId: r.author_id,
-            authorName: usersById[r.author_id]?.full_name ?? undefined,
-            content: r.content,
-            created_at: r.created_at ?? new Date().toISOString(),
-            from: currentUserId ? (r.author_id === currentUserId ? 'me' : 'them') : undefined,
-            avatar: usersById[r.author_id]?.avatar_img ?? undefined
+        return msgRows.map((row) => ({
+            id: row.id,
+            conversation_id: row.conversation_id,
+            authorId: row.author_id,
+            authorName: usersById[row.author_id]?.full_name ?? undefined,
+            content: row.content,
+            created_at: row.created_at ?? new Date().toISOString(),
+            from: currentUserId ? (row.author_id === currentUserId ? 'me' : 'them') : undefined,
+            avatar: usersById[row.author_id]?.avatar_img ?? undefined
         }));
-
-        return uiMessages;
     }
 
     async sendMessage(conversationId: string, content: string): Promise<Message> {
@@ -516,8 +421,7 @@ async findOrCreateConversation(otherUserId: string): Promise<string> {
         if (error) throw error;
 
         const userRow = await this.fetchUserCached(currentUserId);
-
-        const ui: Message = {
+        return {
             id: data.id,
             conversation_id: data.conversation_id,
             authorId: data.author_id,
@@ -527,8 +431,6 @@ async findOrCreateConversation(otherUserId: string): Promise<string> {
             from: 'me',
             avatar: userRow?.avatar_img ?? undefined
         };
-
-        return ui;
     }
 
     private async handleDatabaseChange(
@@ -538,23 +440,18 @@ async findOrCreateConversation(otherUserId: string): Promise<string> {
         onMessage: (m: Message) => void
     ) {
         try {
-            console.log('🔔 [Realtime] Database change received:', payload);
-
             const { eventType, new: newRecord, old: oldRecord } = payload;
-
             const record = newRecord || oldRecord;
+
             if (!record) {
-                console.warn('⚠️ [Realtime] No record in payload');
                 return;
             }
 
             if (String(record.conversation_id) !== String(convId)) {
-                console.log('⚠️ [Realtime] Conversation ID mismatch, ignoring');
                 return;
             }
 
             if (eventType !== 'INSERT' && eventType !== 'UPDATE') {
-                console.log('ℹ️ [Realtime] Ignoring event type:', eventType);
                 return;
             }
 
@@ -572,14 +469,9 @@ async findOrCreateConversation(otherUserId: string): Promise<string> {
                 avatar: author?.avatar_img ?? undefined
             };
 
-            console.log('✅ [Realtime] Mapped message:', mapped);
-
             this.ngZone.run(() => {
                 try {
                     onMessage(mapped);
-                    console.log('✅ [Realtime] onMessage callback executed');
-
-                    // Emit contact update for the contacts list
                     this.contactUpdates$.next({
                         conversationId: convId,
                         update: {
@@ -587,14 +479,12 @@ async findOrCreateConversation(otherUserId: string): Promise<string> {
                             lastAt: mapped.created_at
                         }
                     });
-                    console.log('📢 [Realtime] Emitted contact update');
-
                 } catch (err) {
-                    console.error('❌ [Realtime] onMessage callback error', err);
+                    console.error('[Realtime] onMessage callback error', err);
                 }
             });
         } catch (err) {
-            console.error('❌ [Realtime] handler error', err);
+            console.error('[Realtime] handler error', err);
         }
     }
 
@@ -619,9 +509,7 @@ async findOrCreateConversation(otherUserId: string): Promise<string> {
                 }
 
                 const retryCount = this.channelRetryCount.get(key) ?? 0;
-
                 if (retryCount >= this.maxChannelRetries) {
-                    console.error(`[Realtime] Max retries reached for ${key}`);
                     this.cleanupChannel(key, channel);
                     return;
                 }
@@ -633,8 +521,8 @@ async findOrCreateConversation(otherUserId: string): Promise<string> {
                     try {
                         this.cleanupChannel(key, channel);
                         await this.subscribeToMessages(convId, onMessage);
-                    } catch (err) {
-                        console.error('[Realtime] Resubscribe failed', err);
+                    } catch (retryErr) {
+                        console.error('[Realtime] Resubscribe failed', retryErr);
                         this.pendingRetries.delete(key);
                     }
                 }, this.subscribeRetryDelay);
@@ -648,6 +536,7 @@ async findOrCreateConversation(otherUserId: string): Promise<string> {
         } catch (err) {
             console.warn('[cleanupChannel] error', err);
         }
+
         this.channels.delete(key);
     }
 
@@ -655,7 +544,6 @@ async findOrCreateConversation(otherUserId: string): Promise<string> {
         if (!convId) throw new Error('subscribeToMessages: convId required');
 
         const key = `conversation:${convId}:messages`;
-
         if (this.channels.has(key)) {
             return this.channels.get(key)!;
         }
@@ -663,7 +551,7 @@ async findOrCreateConversation(otherUserId: string): Promise<string> {
         let currentUserId: string | null = null;
         try {
             currentUserId = await this.getCurrentUserId();
-        } catch (err) {
+        } catch {
             throw new Error('subscribeToMessages: user not authenticated');
         }
 
@@ -691,6 +579,7 @@ async findOrCreateConversation(otherUserId: string): Promise<string> {
     observeMessages(convId: string): Observable<Message> {
         return new Observable<Message>((subscriber) => {
             let chan: RealtimeChannel | null = null;
+
             (async () => {
                 try {
                     chan = await this.subscribeToMessages(convId, (msg) => {
@@ -721,26 +610,26 @@ async findOrCreateConversation(otherUserId: string): Promise<string> {
             try {
                 // @ts-ignore
                 if (typeof channel.unsubscribe === 'function') channel.unsubscribe();
-            } catch { }
+            } catch {}
         }
 
         try {
             // @ts-ignore
             const topic = channel.topic ?? channel.name ?? null;
             if (topic) {
-                for (const [k, v] of this.channels.entries()) {
-                    if (v === channel || k.includes(topic)) {
-                        this.channels.delete(k);
-                        this.pendingRetries.delete(k);
-                        this.channelRetryCount.delete(k);
+                for (const [key, value] of this.channels.entries()) {
+                    if (value === channel || key.includes(topic)) {
+                        this.channels.delete(key);
+                        this.pendingRetries.delete(key);
+                        this.channelRetryCount.delete(key);
                     }
                 }
             } else {
-                for (const [k, v] of this.channels.entries()) {
-                    if (v === channel) {
-                        this.channels.delete(k);
-                        this.pendingRetries.delete(k);
-                        this.channelRetryCount.delete(k);
+                for (const [key, value] of this.channels.entries()) {
+                    if (value === channel) {
+                        this.channels.delete(key);
+                        this.pendingRetries.delete(key);
+                        this.channelRetryCount.delete(key);
                     }
                 }
             }
@@ -750,11 +639,12 @@ async findOrCreateConversation(otherUserId: string): Promise<string> {
     }
 
     ngOnDestroy(): void {
-        for (const ch of Array.from(this.channels.values())) {
+        for (const channel of Array.from(this.channels.values())) {
             try {
-                this.supabase.removeChannel(ch);
-            } catch { }
+                this.supabase.removeChannel(channel);
+            } catch {}
         }
+
         this.channels.clear();
         this.pendingRetries.clear();
         this.channelRetryCount.clear();

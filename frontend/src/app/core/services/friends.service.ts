@@ -2,13 +2,17 @@ import { Injectable, signal } from "@angular/core";
 import { FriendsProfile } from '../../shared/model/friends-profile.type';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { SupabaseService } from '../../core/services/supabase.service';
+import { MessagingService } from './messaging.service';
 
 @Injectable({ providedIn: 'root' })
 export class FriendsService {
 
   private supabase: SupabaseClient;
 
-  constructor(private supabaseService: SupabaseService) {
+  constructor(
+    private supabaseService: SupabaseService,
+    private messagingService: MessagingService
+  ) {
     this.supabase = this.supabaseService.client;
   }
 
@@ -27,6 +31,32 @@ export class FriendsService {
   suggestions = this.suggestionsSig.asReadonly();
   loading = this.loadingSig.asReadonly();
   error = this.errorSig.asReadonly();
+
+  private async syncLegacyFriendEdge(followerId: string, followedId: string, shouldExist: boolean): Promise<void> {
+    const query = this.supabase.from('friends');
+
+    if (shouldExist) {
+      const { error } = await query.upsert(
+        { follower_id: followerId, followed_id: followedId },
+        { onConflict: 'follower_id,followed_id' }
+      );
+
+      if (error) {
+        throw error;
+      }
+
+      return;
+    }
+
+    const { error } = await query
+      .delete()
+      .eq('follower_id', followerId)
+      .eq('followed_id', followedId);
+
+    if (error) {
+      throw error;
+    }
+  }
 
   // SUGGESTIONS
   async loadSuggestions(me: string): Promise<void> {
@@ -195,6 +225,8 @@ export class FriendsService {
         throw error;
       }
 
+      await this.syncLegacyFriendEdge(requesterId, me, true);
+
       this.friendRequestsSig.update(list =>
         list.filter(u => u.id !== requesterId)
       );
@@ -342,6 +374,8 @@ export class FriendsService {
         throw error;
       }
 
+      await this.syncLegacyFriendEdge(followerId, me, false);
+
       this.followersSig.update(list =>
         list.filter(u => u.id !== followerId)
       );
@@ -369,6 +403,8 @@ export class FriendsService {
         throw error;
       }
 
+      await this.syncLegacyFriendEdge(me, userId, false);
+
       this.followingSig.update(list =>
         list.filter(u => u.id !== userId)
       );
@@ -383,48 +419,11 @@ export class FriendsService {
   async getOrCreateConversation(me: string, other: string): Promise<string> {
     try {
       this.errorSig.set(null);
-
-      const { data: existing, error: searchError } = await this.supabase
-        .from('participants')
-        .select('conversation_id')
-        .or(
-          `and(user_id.eq.${me},other_user_id.eq.${other}),and(user_id.eq.${other},other_user_id.eq.${me})`
-        )
-        .limit(1);
-
-      if (searchError) {
-        console.error('Error searching for conversation:', searchError);
-        throw searchError;
+      if (!me || !other) {
+        throw new Error('Both participant IDs are required');
       }
 
-      if (existing && existing.length > 0) {
-        return existing[0].conversation_id;
-      }
-
-      const { data: convo, error: createError } = await this.supabase
-        .from('conversations')
-        .insert({})
-        .select('id')
-        .single();
-
-      if (createError) {
-        console.error('Error creating conversation:', createError);
-        throw createError;
-      }
-
-      const { error: participantsError } = await this.supabase
-        .from('participants')
-        .insert([
-          { conversation_id: convo.id, user_id: me, other_user_id: other },
-          { conversation_id: convo.id, user_id: other, other_user_id: me }
-        ]);
-
-      if (participantsError) {
-        console.error('Error creating participants:', participantsError);
-        throw participantsError;
-      }
-
-      return convo.id;
+      return await this.messagingService.findOrCreateConversation(other);
     } catch (error) {
       console.error('Failed to get or create conversation:', error);
       this.errorSig.set('Failed to create conversation');
