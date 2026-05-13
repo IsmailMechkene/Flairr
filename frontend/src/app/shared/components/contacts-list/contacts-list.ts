@@ -139,7 +139,7 @@ export class ContactsList implements OnInit, OnDestroy {
         });
     }
 
-    selectContact(c: Contact): void {
+    async selectContact(c: Contact): Promise<void> {
         console.log('📱 ContactsList.selectContact called with:', c);
         console.log('📊 Contact structure:', {
             id: c.id,
@@ -151,6 +151,10 @@ export class ContactsList implements OnInit, OnDestroy {
 
         this.selected = c;
         this.currentOpenConversationId = c.conversationId || null;
+
+        if (c.conversationId) {
+            await this.messagingService.markConversationAsRead(c.conversationId);
+        }
 
         // Reset unread count by creating a new contact object
         if (this.contacts) {

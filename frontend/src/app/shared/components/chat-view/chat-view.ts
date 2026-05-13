@@ -85,6 +85,7 @@ export class ChatView implements OnChanges, AfterViewChecked, OnDestroy {
     this.loadingThreadHeader = false;
 
     this.messages = await this.messaging.fetchMessages(this.convId, 200);
+    await this.messaging.markConversationAsRead(this.convId);
     this.shouldScrollToBottom = true;
 
     this.sub = this.messaging.observeMessages(this.convId).subscribe(m => {
@@ -92,11 +93,16 @@ export class ChatView implements OnChanges, AfterViewChecked, OnDestroy {
     });
   }
 
-  private handleIncomingMessage(m: Message) {
+  private async handleIncomingMessage(m: Message) {
     const exists = this.messages.find(x => x.id === m.id);
     if (exists) return;
 
     this.messages.push(m);
+
+    if (m.from === 'them' && this.convId) {
+      await this.messaging.markConversationAsRead(this.convId);
+    }
+
     this.shouldScrollToBottom = true;
     this.cdr.detectChanges();
   }

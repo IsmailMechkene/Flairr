@@ -1,10 +1,10 @@
-// messages.component.ts - COMPLETE UPDATED VERSION
 import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
+import { CommonModule } from '@angular/common';
+
 import { ContactsList } from '../../shared/components/contacts-list/contacts-list';
 import { ChatView } from '../../shared/components/chat-view/chat-view';
 import { NewMessageDialogComponent } from '../../shared/components/new-message-dialog/new-message-dialog';
-import { CommonModule } from '@angular/common';
 import { MessagingService } from '../../core/services/messaging.service';
 import { Contact } from '../../shared/model/messaging.models';
 
@@ -33,12 +33,11 @@ export class Messages implements OnInit {
 
   async ngOnInit() {
     const user = await this.messaging.getCurrentUser();
-    console.log("CURRENT USER ID =", user?.id);
+    console.log('CURRENT USER ID =', user?.id);
 
     try {
-      // Load conversations
       this.contacts = await this.messaging.fetchConversations();
-      console.log('📇 Loaded contacts:', this.contacts);
+      console.log('Loaded contacts:', this.contacts);
     } catch (err) {
       console.error('Failed to load conversations', err);
       this.contacts = [];
@@ -46,56 +45,31 @@ export class Messages implements OnInit {
       this.loading = false;
     }
 
-    // Check if we should auto-open a conversation (from profile button)
     this.checkForAutoOpenConversation();
   }
 
-  /**
-   * Check if navigation state contains a conversation to auto-open
-   */
   private checkForAutoOpenConversation() {
     try {
       const navigation = this.router.getCurrentNavigation();
       const state = navigation?.extras?.state || (window.history.state as any);
 
-      console.log('🔍 Navigation state:', state);
-
       if (state?.openConversation) {
-        const contactToOpen = state.openConversation;
-        console.log('🎯 Auto-opening conversation:', contactToOpen);
-
-        // Small delay to ensure contacts are loaded
-        setTimeout(() => {
-          this.autoOpenConversation(contactToOpen);
-        }, 300);
+        this.autoOpenConversation(state.openConversation);
       }
     } catch (err) {
       console.error('Error checking auto-open conversation:', err);
     }
   }
 
-  /**
-   * Auto-open a conversation from navigation state
-   */
   private async autoOpenConversation(contactData: any) {
     try {
-      console.log('🔓 Auto-opening conversation with:', contactData);
-
-      // Check if this contact is already in the list
-      let contact = this.contacts.find(c => 
-        c.id === contactData.id || 
+      let contact = this.contacts.find(c =>
+        c.id === contactData.id ||
         c.conversationId === contactData.conversationId
       );
 
-      if (contact) {
-        // Contact already exists in list - open it
-        console.log('✅ Found existing contact in list');
-        this.selectedThread = contact;
-      } else {
-        // Create a new contact object for display
-        console.log('ℹ️ Creating new contact for display');
-        
-        const newContact: Contact = {
+      if (!contact) {
+        contact = {
           id: contactData.id,
           name: contactData.name,
           avatar: contactData.avatar,
@@ -106,109 +80,88 @@ export class Messages implements OnInit {
           online: false
         };
 
-        // Add to contacts list at the top
-        this.contacts = [newContact, ...this.contacts];
-        this.selectedThread = newContact;
+        this.contacts = [contact, ...this.contacts];
       }
 
-      console.log('✅ Conversation auto-opened:', this.selectedThread);
-
+      await this.openConversation(contact);
     } catch (err) {
-      console.error('❌ Error auto-opening conversation:', err);
+      console.error('Error auto-opening conversation:', err);
     }
   }
 
   async openConversation(contact: Contact) {
-    console.log('🔓 Opening conversation with contact:', contact);
-
     if (!contact) {
-      console.error('❌ No contact provided');
+      console.error('No contact provided');
       return;
     }
 
-    console.log('📊 Contact details:', {
-      id: contact.id,
-      name: contact.name,
-      conversationId: contact.conversationId,
-      avatar: contact.avatar
-    });
+    let conversationId = contact.conversationId;
 
-    if (!contact.conversationId) {
-      console.warn('⚠️ Contact missing conversationId, creating conversation...');
+    if (!conversationId) {
       try {
-        const convId = await this.messaging.findOrCreateConversation(contact.id);
-        this.selectedThread = {
-          ...contact,
-          conversationId: convId
-        };
-        console.log('✅ Created conversation:', convId);
+        conversationId = await this.messaging.findOrCreateConversation(contact.id);
       } catch (err) {
-        console.error('❌ Could not create conversation', err);
+        console.error('Could not create conversation', err);
         return;
       }
-    } else {
-      this.selectedThread = contact;
-      console.log('✅ Using existing conversation:', contact.conversationId);
     }
 
-    console.log('📱 Selected thread:', this.selectedThread);
+    this.selectedThread = {
+      ...contact,
+      conversationId,
+      unreadCount: 0
+    };
+
+    await this.messaging.markConversationAsRead(conversationId);
+    this.clearUnreadCount(conversationId);
+
+    console.log('Selected thread:', this.selectedThread);
   }
 
-  /**
-   * Open the new message dialog
-   */
   openNewMessageDialog() {
     this.showNewMessageDialog = true;
   }
 
-  /**
-   * Close the new message dialog
-   */
   closeNewMessageDialog() {
     this.showNewMessageDialog = false;
   }
 
-  /**
-   * Handle user selection from new message dialog
-   */
   async onUserSelected(user: any) {
-    console.log('👤 User selected for new conversation:', user);
-    
     this.closeNewMessageDialog();
 
     try {
-      // Check if conversation already exists
       const existingContact = this.contacts.find(c => c.id === user.user_id);
-      
-      if (existingContact) {
-        // Open existing conversation
-        console.log('✅ Opening existing conversation');
-        this.selectedThread = existingContact;
-      } else {
-        // Create new conversation
-        console.log('🆕 Creating new conversation');
-        const convId = await this.messaging.findOrCreateConversation(user.user_id);
-        
-        const newContact: Contact = {
-          id: user.user_id,
-          name: user.full_name,
-          avatar: user.avatar_img,
-          conversationId: convId,
-          lastMessage: null,
-          lastAt: null,
-          unreadCount: 0,
-          online: false
-        };
 
-        // Add to contacts list at the top
-        this.contacts = [newContact, ...this.contacts];
-        this.selectedThread = newContact;
-        
-        console.log('✅ New conversation created and opened');
+      if (existingContact) {
+        await this.openConversation(existingContact);
+        return;
       }
+
+      const conversationId = await this.messaging.findOrCreateConversation(user.user_id);
+      const newContact: Contact = {
+        id: user.user_id,
+        name: user.full_name,
+        avatar: user.avatar_img,
+        conversationId,
+        lastMessage: null,
+        lastAt: null,
+        unreadCount: 0,
+        online: false
+      };
+
+      this.contacts = [newContact, ...this.contacts];
+      await this.openConversation(newContact);
     } catch (err) {
-      console.error('❌ Error creating conversation:', err);
+      console.error('Error creating conversation:', err);
       alert('Failed to start conversation. Please try again.');
     }
+  }
+
+  private clearUnreadCount(conversationId: string) {
+    this.contacts = this.contacts.map((contact) =>
+      contact.conversationId === conversationId
+        ? { ...contact, unreadCount: 0 }
+        : contact
+    );
   }
 }
