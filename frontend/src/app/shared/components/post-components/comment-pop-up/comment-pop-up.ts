@@ -125,12 +125,17 @@ export class CommentPopUp implements OnInit {
       if (linkErr) {
         console.error('Failed to link comment:', linkErr);
         
-        if (linkErr.message?.includes('notifications') && linkErr.message?.includes('row-level security')) {
-          console.warn('Comment created but notification could not be sent (RLS issue)');
-        } else {
-          alert('Comment created but not linked: ' + linkErr.message);
-          return;
+        const { error: rollbackErr } = await supabase
+          .from('comments')
+          .delete()
+          .eq('comment_id', commentId);
+
+        if (rollbackErr) {
+          console.error('Failed to rollback orphan comment:', rollbackErr);
         }
+
+        alert('Failed to link comment to the post: ' + linkErr.message);
+        return;
       } else {
         console.log('✓ Comment linked to post');
       }

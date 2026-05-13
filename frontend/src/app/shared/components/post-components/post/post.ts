@@ -701,6 +701,17 @@ async loadComments(): Promise<void> {
 
       if (linkErr) {
         console.error('submitComment link error', linkErr);
+        const { error: rollbackErr } = await supabase
+          .from('comments')
+          .delete()
+          .eq('comment_id', commentId);
+
+        if (rollbackErr) {
+          console.error('submitComment rollback error', rollbackErr);
+        }
+
+        alert('Failed to link comment to the post: ' + linkErr.message);
+        return;
       } else {
         try {
           const posterId = (this.post as any).poster?.user_id ?? (this.post as any).poster_id;
