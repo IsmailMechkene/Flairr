@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { getSupabase } from '../supabase/supabase.client';
+import { loadCommentCountsByFlurr } from '../../shared/utils/comment-counts';
 
 @Injectable({ providedIn: 'root' })
 export class FlurrsService {
@@ -30,7 +31,16 @@ export class FlurrsService {
 
         if (error) throw error;
 
-        return data ?? [];
+        const flurrs = data ?? [];
+        const commentCounts = await loadCommentCountsByFlurr(
+            this.supabase,
+            flurrs.map((flurr: any) => flurr.flurr_id)
+        );
+
+        return flurrs.map((flurr: any) => ({
+            ...flurr,
+            comments_count: commentCounts.get(flurr.flurr_id) ?? 0
+        }));
     }
 
     async getFlurrsNumber(userID: string, type: string): Promise<number> {

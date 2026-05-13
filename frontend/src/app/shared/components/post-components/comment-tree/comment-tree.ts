@@ -1,5 +1,5 @@
 // comment-tree.ts - FIXED: Replies stay as replies, not root comments
-import { Component, Input } from '@angular/core';
+import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { CommonModule, NgFor, NgIf } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { supabase } from '../../../../core/supabase/supabase.client';
@@ -35,6 +35,7 @@ export class CommentTree {
   @Input() comments: CommentNode[] = [];
   @Input() currentUser!: { name: string; avatarUrl: string | null };
   @Input() flurrId?: string;
+  @Output() commentAdded = new EventEmitter<number>();
   vplus: boolean = false;
 
   openCommentText(comment: CommentNode) {
@@ -135,6 +136,7 @@ export class CommentTree {
       (reply as any).id = replyId;
 
       comment.addAnwser(reply);
+      this.commentAdded.emit(1);
 
       // Close the reply box
       comment.isOpen = false;

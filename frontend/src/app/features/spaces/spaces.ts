@@ -5,6 +5,7 @@ import { Post } from '../../shared/components/post-components/post/post';
 import { NgIf, NgFor } from '@angular/common';
 import { Router } from '@angular/router';
 import { supabase } from '../../core/supabase/supabase.client';
+import { loadCommentCountsByFlurr } from '../../shared/utils/comment-counts';
 
 @Component({
   selector: 'app-spaces',
@@ -105,6 +106,11 @@ export class Spaces implements OnInit {
             .in('space_id', allSpaceIds)
             .order('created_at', { ascending: false });
 
+          const commentCounts = await loadCommentCountsByFlurr(
+            supabase,
+            (flurrs ?? []).map((r: any) => r.flurr_id)
+          );
+
           this.posts = (flurrs ?? []).map((r: any) => ({
             id: r.flurr_id,
             content: r.content,
@@ -116,7 +122,7 @@ export class Spaces implements OnInit {
               isFollowed: true
             },
             reactions: { like: 0 },
-            commentsCount: 0,
+            commentsCount: commentCounts.get(r.flurr_id) ?? 0,
             userHasLiked: false,
             spaceId: r.space_id
           }));
@@ -151,6 +157,11 @@ export class Spaces implements OnInit {
             .in('space_id', discoverSpaceIds)
             .order('created_at', { ascending: false });
 
+          const commentCounts = await loadCommentCountsByFlurr(
+            supabase,
+            (flurrs ?? []).map((r: any) => r.flurr_id)
+          );
+
           this.posts = (flurrs ?? []).map((r: any) => ({
             id: r.flurr_id,
             content: r.content,
@@ -162,7 +173,7 @@ export class Spaces implements OnInit {
               isFollowed: true
             },
             reactions: { like: 0 },
-            commentsCount: 0,
+            commentsCount: commentCounts.get(r.flurr_id) ?? 0,
             userHasLiked: false,
             spaceId: r.space_id
           }));
@@ -195,6 +206,11 @@ export class Spaces implements OnInit {
             .in('space_id', mySpaceIds)
             .order('created_at', { ascending: false });
 
+          const commentCounts = await loadCommentCountsByFlurr(
+            supabase,
+            (flurrs ?? []).map((r: any) => r.flurr_id)
+          );
+
           this.posts = (flurrs ?? []).map((r: any) => ({
             id: r.flurr_id,
             content: r.content,
@@ -206,7 +222,7 @@ export class Spaces implements OnInit {
               isFollowed: true
             },
             reactions: { like: 0 },
-            commentsCount: 0,
+            commentsCount: commentCounts.get(r.flurr_id) ?? 0,
             userHasLiked: false,
             spaceId: r.space_id
           }));

@@ -13,6 +13,7 @@ import { supabase } from '../../core/supabase/supabase.client';
 import { UserService } from '../../core/services/user.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { FlurrsService } from '../../core/services/flurrs.service';
+import { loadCommentCountsByFlurr } from '../../shared/utils/comment-counts';
 
 @Component({
   selector: 'app-profile',
@@ -220,7 +221,14 @@ export class Profile implements OnInit, OnDestroy {
       console.log('[Profile] flurrs result:', { count: flurrs?.length, error: flurrsErr });
 
       if (flurrsErr) console.warn('[Profile] flurrsErr', flurrsErr);
-      this.posts = flurrs ?? [];
+      const commentCounts = await loadCommentCountsByFlurr(
+        supabase,
+        (flurrs ?? []).map((flurr: any) => flurr.flurr_id)
+      );
+      this.posts = (flurrs ?? []).map((flurr: any) => ({
+        ...flurr,
+        comments_count: commentCounts.get(flurr.flurr_id) ?? 0
+      }));
 
       // -------------------------
       // LOAD SPACES OWNED/JOINED

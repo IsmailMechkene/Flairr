@@ -8,6 +8,7 @@ import { MiniProfileCard } from "../../shared/components/mini-profile-card/mini-
 import { CardPanel } from "../../shared/components/card-panel/card-panel";
 import { UserService } from '../../core/services/user.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { loadCommentCountsByFlurr } from '../../shared/utils/comment-counts';
 
 
 @Component({
@@ -239,14 +240,9 @@ export class FlurrDetailComponent implements OnInit {
 
     const likesCount = likesData?.length || 0;
 
-    // 3) Get comments count for this flurr
-    const { data: commentsData } = await supabase
-      .from('flurr_action')
-      .select('flurr_id, comment_id')
-      .eq('flurr_id', flurrId)
-      .not('comment_id', 'is', null);
-
-    const commentsCount = commentsData?.length || 0;
+    // 3) Get root comments and replies count for this flurr
+    const commentsMap = await loadCommentCountsByFlurr(supabase, [flurrId]);
+    const commentsCount = commentsMap.get(flurrId) ?? 0;
 
     // 4) Map the flurr to the post format
     const posterRaw = flurrData.poster;

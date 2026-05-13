@@ -302,7 +302,9 @@ async loadComments(): Promise<void> {
       return;
     }
 
-  const rootCommentIds = actions.map((a: any) => a.comment_id).filter(Boolean);
+    const rootCommentIds = Array.from(
+      new Set(actions.map((a: any) => a.comment_id).filter(Boolean))
+    );
     console.log('Root comment IDs:', rootCommentIds);
 
     // Step 2: Get ALL comments (root + their replies) WITH user_id
@@ -336,13 +338,46 @@ async loadComments(): Promise<void> {
       return;
     }
 
-    // Step 3: Build comment tree
+    const commentsById = new Map<string, any>();
+    const childrenByParent = new Map<string, any[]>();
+
+    for (const c of allComments) {
+      commentsById.set(c.comment_id, c);
+
+      if (c.suprerior_comment_id) {
+        const siblings = childrenByParent.get(c.suprerior_comment_id) ?? [];
+        siblings.push(c);
+        childrenByParent.set(c.suprerior_comment_id, siblings);
+      }
+    }
+
+    const relevantCommentIds = new Set<string>();
+    const stack = [...rootCommentIds];
+
+    while (stack.length > 0) {
+      const commentId = stack.pop() as string;
+      if (relevantCommentIds.has(commentId) || !commentsById.has(commentId)) {
+        continue;
+      }
+
+      relevantCommentIds.add(commentId);
+
+      const replies = childrenByParent.get(commentId) ?? [];
+      for (const reply of replies) {
+        stack.push(reply.comment_id);
+      }
+    }
+
+    // Step 3: Build comment tree for this post only
     const commentMap = new Map<string, CommentNode>();
     const rootComments: CommentNode[] = [];
-    let totalCommentCount = 0;
 
-    // Create all nodes first
+    // Create all relevant nodes first
     for (const c of allComments) {
+      if (!relevantCommentIds.has(c.comment_id)) {
+        continue;
+      }
+
       const user = Array.isArray(c.user) ? c.user[0] : c.user;
       const authorName = user?.full_name ?? (user?.email ? user.email.split('@')[0] : 'Anonymous');
       const authorAvatar = user?.avatar_img || this.defaultAvatar;
@@ -358,27 +393,30 @@ async loadComments(): Promise<void> {
       commentMap.set(c.comment_id, node);
     }
 
-    // Build tree structure and count ALL comments (root + replies)
+    // Build tree structure and count roots + replies for this post only
     for (const c of allComments) {
+      if (!relevantCommentIds.has(c.comment_id)) {
+        continue;
+      }
+
       const node = commentMap.get(c.comment_id);
       if (!node) continue;
 
       // Check if this is a root comment
       if (rootCommentIds.includes(c.comment_id)) {
         rootComments.push(node);
-        totalCommentCount++;
         console.log('  → Root comment:', c.comment_id.substring(0, 8));
       } else if (c.suprerior_comment_id) {
         // This is a reply
         const parent = commentMap.get(c.suprerior_comment_id);
         if (parent) {
           parent.addAnwser(node);
-          totalCommentCount++;
           console.log('  → Reply:', c.comment_id.substring(0, 8), 'to', c.suprerior_comment_id.substring(0, 8));
         }
       }
     }
 
+    const totalCommentCount = relevantCommentIds.size;
     console.log('Built tree:', rootComments.length, 'root,', totalCommentCount, 'total');
     
     // CRITICAL: Create NEW array reference to trigger Angular change detection
@@ -394,6 +432,15 @@ async loadComments(): Promise<void> {
     console.error('loadComments unexpected error', err);
   }
 }
+
+  onCommentAdded(count: number = 1): void {
+    if (!this.post || count <= 0) {
+      return;
+    }
+
+    this.post.commentsCount = (this.post.commentsCount ?? 0) + count;
+    this.cdr.detectChanges();
+  }
 
   async ngOnInit(): Promise<void> {
     if (typeof document !== 'undefined') {

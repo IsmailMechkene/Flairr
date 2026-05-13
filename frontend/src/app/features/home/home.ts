@@ -10,6 +10,7 @@ import { supabase } from '../../core/supabase/supabase.client';
 import { UserService } from '../../core/services/user.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { FriendsService } from '../../core/services/friends.service';
+import { loadCommentCountsByFlurr } from '../../shared/utils/comment-counts';
 
 @Component({
   selector: 'app-home',
@@ -172,21 +173,7 @@ export class Home implements OnInit {
         }
       }
 
-      const commentsMap = new Map<string, number>();
-      if (flurrIds.length > 0) {
-        const { data: commentsData } = await supabase
-          .from('flurr_action')
-          .select('flurr_id, comment_id')
-          .in('flurr_id', flurrIds)
-          .not('comment_id', 'is', null);
-
-        if (commentsData) {
-          for (const comment of commentsData) {
-            const count = commentsMap.get(comment.flurr_id) || 0;
-            commentsMap.set(comment.flurr_id, count + 1);
-          }
-        }
-      }
+      const commentsMap = await loadCommentCountsByFlurr(supabase, flurrIds);
 
       // -------------------------------------------------
       // 4) CHECK USER'S LIKE STATUS FOR EACH POST

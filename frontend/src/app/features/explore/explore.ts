@@ -8,6 +8,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { supabase } from '../../core/supabase/supabase.client';
 import { Router } from '@angular/router';
 import { FriendsService } from '../../core/services/friends.service';
+import { loadCommentCountsByFlurr } from '../../shared/utils/comment-counts';
 
 @Component({
   selector: 'app-explore',
@@ -131,6 +132,9 @@ console.log("FEED AUTHOR IDS =", excludedAuthorIds);
         }
       }
 
+      const flurrIds = flurrs.map((r: any) => r.flurr_id);
+      const commentsMap = await loadCommentCountsByFlurr(supabase, flurrIds);
+
       // Map + normalize posts
       this.posts = flurrs.map((r: any) => {
         const posterRaw = r.poster;
@@ -159,7 +163,7 @@ console.log("FEED AUTHOR IDS =", excludedAuthorIds);
           createdAt: new Date(r.created_at),
           // default stats; can be updated later when you add aggregation
           reactions: r.reactions ?? { like: 0 },
-          commentsCount: r.commentsCount ?? 0
+          commentsCount: commentsMap.get(r.flurr_id) ?? 0
         };
       });
 

@@ -10,6 +10,7 @@ import { ProfileHeader } from '../../shared/components/profile/profile-header/pr
 import { SpaceFlurrCreationCard } from '../../shared/components/space-flurr-creation-card/space-flurr-creation-card';
 
 import { supabase } from '../../core/supabase/supabase.client';
+import { loadCommentCountsByFlurr } from '../../shared/utils/comment-counts';
 
 @Component({
   selector: 'app-flurr-space-profile',
@@ -108,7 +109,14 @@ export class FlurrSpaceProfile implements OnInit, OnDestroy {
         console.warn('[SpaceProfile] flurrErr', flurrErr);
       }
 
-      this.posts = flurrs ?? [];
+      const commentCounts = await loadCommentCountsByFlurr(
+        supabase,
+        (flurrs ?? []).map((flurr: any) => flurr.flurr_id)
+      );
+      this.posts = (flurrs ?? []).map((flurr: any) => ({
+        ...flurr,
+        comments_count: commentCounts.get(flurr.flurr_id) ?? 0
+      }));
 
         // -------------------------
         // LOAD MEMBERS COUNT
