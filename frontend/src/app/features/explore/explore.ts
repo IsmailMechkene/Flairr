@@ -68,14 +68,15 @@ export class Explore implements OnInit {
       let excludedAuthorIds: string[] = [];
       if (uid) {
         const { data: friends, error: friendsErr } = await supabase
-          .from('friends')
-          .select('followed_id')
-          .eq('follower_id', uid);
+          .from('request_follow')
+          .select('requested_id')
+          .eq('requester_id', uid)
+          .eq('status', 'accepted');
 
         if (friendsErr) {
           console.warn('friendsErr:', friendsErr);
         } else if (friends) {
-          const friendIds = friends.map((f: any) => f.followed_id as string);
+          const friendIds = friends.map((f: any) => f.requested_id as string);
           excludedAuthorIds = Array.from(new Set(friendIds));
         }
       }
@@ -331,17 +332,12 @@ console.log("FEED AUTHOR IDS =", excludedAuthorIds);
   async followUser(userId: string) {
     const uid = await this.getUid();
     if (!uid) return;
-    const acceptedAt = new Date().toISOString();
     await supabase.from('request_follow').upsert([{
       requester_id: uid,
       requested_id: userId,
-      status: 'accepted',
-      responded_at: acceptedAt
+      status: 'pending',
+      responded_at: null
     }], { onConflict: 'requester_id,requested_id' });
-    await supabase.from('friends').upsert(
-      [{ follower_id: uid, followed_id: userId }],
-      { onConflict: 'follower_id,followed_id' }
-    );
     this.friendsSuggestions = this.friendsSuggestions.filter(u => u.id !== userId);
   }
 

@@ -17,7 +17,7 @@ export type DBNotification = {
   actor_id?: string;
   flurr_id?: string;
   created_at: string;
-  read_at?: string | null;
+  status?: 'unread' | 'read' | string | null;
 };
 
 @Injectable({ providedIn: 'root' })
@@ -76,7 +76,7 @@ export class NotificationsService {
             // Step 1: Get notifications (without join)
             const { data: notifs, error } = await this.supabase
                 .from('notifications')
-                .select('notification_id, user_id, type, content, actor_id, flurr_id, created_at, read_at')
+                .select('notification_id, user_id, type, content, actor_id, flurr_id, created_at, status')
                 .eq('user_id', userId)
                 .order('created_at', { ascending: false })
                 .limit(50);
@@ -123,7 +123,7 @@ export class NotificationsService {
                         iconUrl: this.getIconUrl(n.type),
                         action: n.content,
                         date: n.created_at,
-                        status: n.read_at ? 'read' : 'unread',
+                        status: n.status === 'read' ? 'read' : 'unread',
                         flurrId: n.flurr_id,
                         actorId: n.actor_id,
                         type: n.type
@@ -148,7 +148,7 @@ export class NotificationsService {
         try {
             const { error } = await this.supabase
                 .from('notifications')
-                .update({ read_at: new Date().toISOString() })
+                .update({ status: 'read' })
                 .eq('notification_id', notificationId);
 
             if (error) {
@@ -180,9 +180,9 @@ export class NotificationsService {
         try {
             const { error } = await this.supabase
                 .from('notifications')
-                .update({ read_at: new Date().toISOString() })
+                .update({ status: 'read' })
                 .eq('user_id', userId)
-                .is('read_at', null);
+                .eq('status', 'unread');
 
             if (error) {
                 console.error('markAllAsRead error:', error);
@@ -282,7 +282,7 @@ export class NotificationsService {
                 .from('notifications')
                 .select('*', { count: 'exact', head: true })
                 .eq('user_id', userId)
-                .is('read_at', null);
+                .eq('status', 'unread');
 
             if (error) {
                 console.error('getUnreadCount error:', error);

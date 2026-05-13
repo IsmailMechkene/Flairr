@@ -194,10 +194,10 @@ export class Post implements OnInit, OnDestroy {
 
     try {
       const { data, error } = await supabase
-        .from('friends')
-        .select('follower_id, followed_id')
-        .eq('follower_id', uid)
-        .eq('followed_id', posterId)
+        .from('request_follow')
+        .select('status')
+        .eq('requester_id', uid)
+        .eq('requested_id', posterId)
         .limit(1);
 
       if (error) {
@@ -206,7 +206,14 @@ export class Post implements OnInit, OnDestroy {
       }
 
       (this.post as any).author = (this.post as any).author || {};
-      (this.post as any).author.isFollowed = (data && data.length > 0);
+      const followStatus = data?.[0]?.status === 'accepted'
+        ? 'accepted'
+        : data?.[0]?.status === 'pending'
+          ? 'pending'
+          : 'none';
+
+      (this.post as any).author.followStatus = followStatus;
+      (this.post as any).author.isFollowed = followStatus === 'accepted';
     } catch (err) {
       console.error('refreshFollowState unexpected', err);
     }
@@ -582,32 +589,29 @@ async loadComments(): Promise<void> {
     if (!uid || !posterId) return;
 
     (this.post as any).author = (this.post as any).author || {};
-    (this.post as any).author.isFollowed = true;
+    const previousStatus = (this.post as any).author.followStatus ?? ((this.post as any).author.isFollowed ? 'accepted' : 'none');
+    (this.post as any).author.followStatus = 'pending';
+    (this.post as any).author.isFollowed = false;
 
     try {
-      const acceptedAt = new Date().toISOString();
       const { error } = await supabase
         .from('request_follow')
         .upsert([{
           requester_id: uid,
           requested_id: posterId,
-          status: 'accepted',
-          responded_at: acceptedAt
+          status: 'pending',
+          responded_at: null
         }], { onConflict: 'requester_id,requested_id' });
       
       if (error) {
         console.warn('onFollow error', error);
-        (this.post as any).author.isFollowed = false;
-      } else {
-        await supabase.from('friends').upsert(
-          [{ follower_id: uid, followed_id: posterId }],
-          { onConflict: 'follower_id,followed_id' }
-        );
-        this.postChanged.emit();
+        (this.post as any).author.followStatus = previousStatus;
+        (this.post as any).author.isFollowed = previousStatus === 'accepted';
       }
     } catch (err) {
       console.error('onFollow unexpected', err);
-      (this.post as any).author.isFollowed = false;
+      (this.post as any).author.followStatus = previousStatus;
+      (this.post as any).author.isFollowed = previousStatus === 'accepted';
     }
   }
 
@@ -623,6 +627,8 @@ async loadComments(): Promise<void> {
     if (!confirmed) return;
 
     (this.post as any).author = (this.post as any).author || {};
+    const previousStatus = (this.post as any).author.followStatus ?? ((this.post as any).author.isFollowed ? 'accepted' : 'none');
+    (this.post as any).author.followStatus = 'none';
     (this.post as any).author.isFollowed = false;
 
     try {
@@ -633,7 +639,8 @@ async loadComments(): Promise<void> {
       
       if (error) {
         console.warn('onUnfollow error', error);
-        (this.post as any).author.isFollowed = true;
+        (this.post as any).author.followStatus = previousStatus;
+        (this.post as any).author.isFollowed = previousStatus === 'accepted';
       } else {
         await supabase
           .from('friends')
@@ -643,7 +650,8 @@ async loadComments(): Promise<void> {
       }
     } catch (err) {
       console.error('onUnfollow unexpected', err);
-      (this.post as any).author.isFollowed = true;
+      (this.post as any).author.followStatus = previousStatus;
+      (this.post as any).author.isFollowed = previousStatus === 'accepted';
     }
   }
 

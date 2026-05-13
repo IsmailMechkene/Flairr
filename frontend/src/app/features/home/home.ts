@@ -81,15 +81,16 @@ export class Home implements OnInit {
       let feedAuthorIds: string[] = [];
       if (uid) {
         const { data: friends, error: friendsErr } = await supabase
-          .from('friends')
-          .select('followed_id')
-          .eq('follower_id', uid)
-          .neq('followed_id', uid);
+          .from('request_follow')
+          .select('requested_id')
+          .eq('requester_id', uid)
+          .eq('status', 'accepted')
+          .neq('requested_id', uid);
 
         if (friendsErr) {
           console.warn('friendsErr:', friendsErr);
         } else if (friends && friends.length > 0) {
-          const friendIds: string[] = friends.map((f: any) => f.followed_id as string);
+          const friendIds: string[] = friends.map((f: any) => f.requested_id as string);
           feedAuthorIds = Array.from(new Set(friendIds)).filter((id: string) => id !== uid);
         }
       }
@@ -408,29 +409,20 @@ export class Home implements OnInit {
     if (!uid) return;
     
     try {
-      const acceptedAt = new Date().toISOString();
-
       await supabase.from('request_follow').upsert([{
         requester_id: uid,
         requested_id: userId,
-        status: 'accepted',
-        responded_at: acceptedAt
+        status: 'pending',
+        responded_at: null
       }], { onConflict: 'requester_id,requested_id' });
-
-      await supabase.from('friends').upsert(
-        [{ follower_id: uid, followed_id: userId }],
-        { onConflict: 'follower_id,followed_id' }
-      );
       
       // Remove from suggestions list immediately
       this.friendsSuggestions = this.friendsSuggestions.filter(u => u.id !== userId);
       
-      console.log(`Followed user ${userId}`);
-      
-      // Refresh feed to show new friend's posts
-      this.loadAllData();
+      console.log(`Sent follow request to user ${userId}`);
     } catch (error) {
       console.error('Error following user:', error);
+      throw error;
     }
   }
 

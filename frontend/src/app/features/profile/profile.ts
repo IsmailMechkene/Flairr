@@ -146,61 +146,65 @@ export class Profile implements OnInit, OnDestroy {
       // LOAD FOLLOWERS COUNT
       // -------------------------
       const { count: followersCount } = await supabase
-        .from('friends')
+        .from('request_follow')
         .select('*', { count: 'exact', head: true })
-        .eq('followed_id', targetId);
+        .eq('requested_id', targetId)
+        .eq('status', 'accepted');
 
       // -------------------------
       // LOAD FOLLOWING COUNT
       // -------------------------
       const { count: followingCount } = await supabase
-        .from('friends')
+        .from('request_follow')
         .select('*', { count: 'exact', head: true })
-        .eq('follower_id', targetId);
+        .eq('requester_id', targetId)
+        .eq('status', 'accepted');
 
       // -------------------------
       // LOAD FOLLOWERS LIST (for display)
       // -------------------------
       const { data: followersData } = await supabase
-        .from('friends')
+        .from('request_follow')
         .select(`
-          follower_id,
-          follower:follower_id(user_id, full_name, avatar_img)
+          requester_id,
+          requester:users!fk_request_follow_requester(user_id, full_name, avatar_img)
         `)
-        .eq('followed_id', targetId);
+        .eq('requested_id', targetId)
+        .eq('status', 'accepted');
 
       const followersDisplay = (followersData || []).map((f: any) => {
         const follower = Array.isArray(f.follower) ? f.follower[0] : f.follower;
         return {
-          id: follower?.user_id || f.follower_id,
+          id: follower?.user_id || f.requester_id,
           name: follower?.full_name || 'Unknown',
           avatarUrl: follower?.avatar_img || './assets/images/hama.png'
         };
       });
 
-      const followersIds = (followersData || []).map((f: any) => f.follower_id);
+      const followersIds = (followersData || []).map((f: any) => f.requester_id);
 
       // -------------------------
       // LOAD FOLLOWING LIST (for display)
       // -------------------------
       const { data: followingData } = await supabase
-        .from('friends')
+        .from('request_follow')
         .select(`
-          followed_id,
-          followed:followed_id(user_id, full_name, avatar_img)
+          requested_id,
+          requested:users!fk_request_follow_requested(user_id, full_name, avatar_img)
         `)
-        .eq('follower_id', targetId);
+        .eq('requester_id', targetId)
+        .eq('status', 'accepted');
 
       const followingDisplay = (followingData || []).map((f: any) => {
         const followed = Array.isArray(f.followed) ? f.followed[0] : f.followed;
         return {
-          id: followed?.user_id || f.followed_id,
+          id: followed?.user_id || f.requested_id,
           name: followed?.full_name || 'Unknown',
           avatarUrl: followed?.avatar_img || './assets/images/hama.png'
         };
       });
 
-      const followingIds = (followingData || []).map((f: any) => f.followed_id);
+      const followingIds = (followingData || []).map((f: any) => f.requested_id);
 
       // -------------------------
       // LOAD POSTS (flurrs)

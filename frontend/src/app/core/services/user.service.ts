@@ -61,9 +61,10 @@ export class UserService {
       // 2) FOLLOWERS (people who follow this user)
       // -------------------------
       const { data: followers, error: followersErr } = await supabase
-        .from('friends')
-        .select('follower_id')
-        .eq('followed_id', userId);
+        .from('request_follow')
+        .select('requester_id')
+        .eq('requested_id', userId)
+        .eq('status', 'accepted');
 
       if (followersErr) {
         console.warn('UserService - Followers error:', followersErr);
@@ -75,9 +76,10 @@ export class UserService {
       // 3) FOLLOWING (people this user follows)
       // -------------------------
       const { data: following, error: followingErr } = await supabase
-        .from('friends')
-        .select('followed_id')
-        .eq('follower_id', userId);
+        .from('request_follow')
+        .select('requested_id')
+        .eq('requester_id', userId)
+        .eq('status', 'accepted');
 
       if (followingErr) {
         console.warn('UserService - Following error:', followingErr);

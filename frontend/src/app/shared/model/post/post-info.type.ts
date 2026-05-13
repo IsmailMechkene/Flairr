@@ -4,7 +4,15 @@ import { MediaItem } from "./media-item.type";
 export interface PostInfo {
   id: string;
   title?: string;
-  author: { id: string; name: string; avatarUrl?: string; title?: string; isFollowed?: boolean; isBlocked?: boolean };
+  author: {
+    id: string;
+    name: string;
+    avatarUrl?: string;
+    title?: string;
+    isFollowed?: boolean;
+    isBlocked?: boolean;
+    followStatus?: 'none' | 'pending' | 'accepted';
+  };
   content?: string;
   media?: MediaItem[];
   externalUrl?: string;

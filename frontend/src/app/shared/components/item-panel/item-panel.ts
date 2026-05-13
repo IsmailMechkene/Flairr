@@ -13,15 +13,19 @@ export class ItemPanel {
   //change of state: when i click visit or follow (i will change lets say color, bg ...)
   buttonClicked = signal(false);
   
-  toggleButton(): void {
+  async toggleButton(): Promise<void> {
     // get current info
     const currentInfo = this.info();
     if (currentInfo?.buttonAction) {
       if (currentInfo?.buttonText?.includes("Follow")) {
-        // update the button text
-        currentInfo.buttonText = this.buttonClicked() ? "Follow" : "Pending";
-        // toggle clicked class
-        this.buttonClicked.set(!this.buttonClicked());
+        if (this.buttonClicked() || currentInfo.buttonText === 'Pending') {
+          return;
+        }
+
+        await Promise.resolve(currentInfo.buttonAction());
+        currentInfo.buttonText = "Pending";
+        this.buttonClicked.set(true);
+        return;
       }
 
       if (currentInfo?.buttonText?.includes("Visit")) {
