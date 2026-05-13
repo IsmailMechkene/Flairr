@@ -122,12 +122,12 @@
           <!-- User stats -->
           <ng-container *ngIf="isUserProfile">
             <span>
-              <strong>{{ formatFollowerCount(profile.followers?.length ?? 0) }}</strong>
+              <strong>{{ formatFollowerCount(displayedFollowersCount) }}</strong>
               Followers
             </span>
 
             <span>
-              <strong>{{ formatFollowerCount(profile.following?.length ?? 0) }}</strong>
+              <strong>{{ formatFollowerCount(displayedFollowingCount) }}</strong>
               Following
             </span>
 

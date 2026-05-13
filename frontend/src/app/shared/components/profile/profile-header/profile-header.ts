@@ -159,6 +159,30 @@ export class ProfileHeader implements OnChanges {
     return this.profile;
   }
 
+  get displayedFollowersCount(): number {
+    if (!this.isUserProfile) {
+      return 0;
+    }
+
+    if (this.isOwnProfile) {
+      return this.userService.currentUser()?.followers?.length ?? 0;
+    }
+
+    return this.profile?.followers?.length ?? 0;
+  }
+
+  get displayedFollowingCount(): number {
+    if (!this.isUserProfile) {
+      return 0;
+    }
+
+    if (this.isOwnProfile) {
+      return this.userService.currentUser()?.following?.length ?? 0;
+    }
+
+    return this.profile?.following?.length ?? 0;
+  }
+
   get isOwnProfile(): boolean {
     const p = this.profile;
     const me = this.userService.currentUser();

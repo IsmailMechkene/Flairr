@@ -3,6 +3,7 @@ import { FriendsProfile } from '../../shared/model/friends-profile.type';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { SupabaseService } from '../../core/services/supabase.service';
 import { MessagingService } from './messaging.service';
+import { UserService } from './user.service';
 
 @Injectable({ providedIn: 'root' })
 export class FriendsService {
@@ -11,7 +12,8 @@ export class FriendsService {
 
   constructor(
     private supabaseService: SupabaseService,
-    private messagingService: MessagingService
+    private messagingService: MessagingService,
+    private userService: UserService
   ) {
     this.supabase = this.supabaseService.client;
   }
@@ -56,6 +58,15 @@ export class FriendsService {
     if (error) {
       throw error;
     }
+  }
+
+  private async refreshCurrentUserRelationshipState(userId: string): Promise<void> {
+    const currentUser = this.userService.currentUser();
+    if (!currentUser || currentUser.userID !== userId) {
+      return;
+    }
+
+    await this.userService.loadUserById(userId);
   }
 
   // SUGGESTIONS
@@ -226,6 +237,7 @@ export class FriendsService {
       }
 
       await this.syncLegacyFriendEdge(requesterId, me, true);
+      await this.refreshCurrentUserRelationshipState(me);
 
       this.friendRequestsSig.update(list =>
         list.filter(u => u.id !== requesterId)
@@ -375,6 +387,7 @@ export class FriendsService {
       }
 
       await this.syncLegacyFriendEdge(followerId, me, false);
+      await this.refreshCurrentUserRelationshipState(me);
 
       this.followersSig.update(list =>
         list.filter(u => u.id !== followerId)
@@ -404,6 +417,7 @@ export class FriendsService {
       }
 
       await this.syncLegacyFriendEdge(me, userId, false);
+      await this.refreshCurrentUserRelationshipState(me);
 
       this.followingSig.update(list =>
         list.filter(u => u.id !== userId)
