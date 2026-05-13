@@ -67,6 +67,10 @@ export const routes: Routes = [
         path: 'signup',
         canActivate: [NoAuthGuard],
         loadComponent: () => import('./features/signup/signup').then(m => m.Signup)
+      },
+      {
+        path: 'auth/callback',
+        loadComponent: () => import('./features/auth-callback/auth-callback').then(m => m.AuthCallbackComponent)
       }
     ]
   },
