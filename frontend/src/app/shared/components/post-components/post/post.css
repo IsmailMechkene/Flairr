@@ -96,6 +96,54 @@
 .media-item { width:100%; height:auto; display:block; max-height:480px; object-fit:cover; }
 .media-count { position:absolute; right:12px; bottom:12px; background:rgba(0,0,0,0.55); color:#fff; padding:6px 10px; border-radius:999px; font-size:13px;font-family: "anek-bangla-variable", sans-serif;font-weight: 600; ; }
 
+.galleria-media-item {
+  width: 100%;
+  max-height: 520px;
+  display: block;
+  object-fit: contain;
+  background: #f6f8fa;
+}
+
+:host ::ng-deep .media .p-galleria {
+  background: transparent;
+}
+
+:host ::ng-deep .media .p-galleria-content,
+:host ::ng-deep .media .p-galleria-item-wrapper,
+:host ::ng-deep .media .p-galleria-item-container,
+:host ::ng-deep .media .p-galleria-item {
+  background: transparent;
+}
+
+:host ::ng-deep .media .p-galleria-indicators {
+  display: none;
+}
+
+:host ::ng-deep .media .p-galleria-item-prev,
+:host ::ng-deep .media .p-galleria-item-next {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.78);
+  color: #26332a;
+  box-shadow: 0 2px 8px rgba(16, 24, 20, 0.16);
+  transition: background 0.18s ease, transform 0.18s ease, opacity 0.18s ease;
+}
+
+:host ::ng-deep .media .p-galleria-item-prev:hover,
+:host ::ng-deep .media .p-galleria-item-next:hover {
+  background: rgba(255, 255, 255, 0.94);
+  transform: scale(1.04);
+}
+
+:host ::ng-deep .media .p-galleria-item-prev-icon,
+:host ::ng-deep .media .p-galleria-item-next-icon {
+  width: 13px;
+  height: 13px;
+  color: currentColor;
+}
+
 
 .hidden-post {
   background: #f5f5f7;
