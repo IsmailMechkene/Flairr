@@ -36,6 +36,36 @@ export class AuthService {
     return isPlatformBrowser(this.platformId);
   }
 
+  private async wait(ms: number): Promise<void> {
+    await new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  private async waitForProfileRow(userId: string, attempts = 5, delayMs = 300) {
+    const supabase = getSupabase();
+
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      const { data, error } = await supabase
+        .from('users')
+        .select('user_id')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (data) {
+        return { data, error: null };
+      }
+
+      if (error) {
+        return { data: null, error };
+      }
+
+      if (attempt < attempts - 1) {
+        await this.wait(delayMs);
+      }
+    }
+
+    return { data: null, error: null };
+  }
+
   private async init() {
     console.debug('[AuthService] init: starting session restore');
     const supabase = getSupabase();
@@ -132,7 +162,7 @@ export class AuthService {
       console.log('✅ Auth user created:', authData.user.id);
 
       // ÉTAPE 3: Attendre que le trigger s'exécute (si configuré)
-      await new Promise(resolve => setTimeout(resolve, 500));
+      await this.wait(300);
 
       // ÉTAPE 4: Vérifier si le profil existe
       const { data: profileCheck, error: checkError } = await supabase
@@ -141,8 +171,17 @@ export class AuthService {
         .eq('user_id', authData.user.id)
         .maybeSingle();
 
+      let resolvedProfileCheck = profileCheck;
+      let resolvedCheckError = checkError;
+
+      if (!resolvedProfileCheck && !resolvedCheckError) {
+        const retryResult = await this.waitForProfileRow(authData.user.id, 4, 300);
+        resolvedProfileCheck = retryResult.data;
+        resolvedCheckError = retryResult.error;
+      }
+
       // ÉTAPE 5: Créer le profil manuellement si nécessaire
-      if (!profileCheck || checkError) {
+      if (!resolvedProfileCheck || resolvedCheckError) {
         console.warn('⚠️ Profile not found, creating manually...');
 
         const profileData: any = {
@@ -160,6 +199,20 @@ export class AuthService {
           .single();
 
         if (profileError) {
+          const looksLikeDuplicate =
+            profileError.code === '23505' ||
+            profileError.message?.toLowerCase().includes('duplicate') ||
+            profileError.message?.toLowerCase().includes('unique');
+
+          if (looksLikeDuplicate) {
+            const retryResult = await this.waitForProfileRow(authData.user.id, 3, 200);
+            if (retryResult.data && !retryResult.error) {
+              console.log('âœ… Profile already created by trigger during fallback');
+              this.session.set(authData.session ?? null);
+              this.user.set(authData.user);
+              return { data: authData, error: null };
+            }
+          }
           console.error('❌ Profile creation error:', {
             message: profileError.message,
             details: profileError.details,
