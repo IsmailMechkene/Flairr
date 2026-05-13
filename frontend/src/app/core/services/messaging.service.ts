@@ -309,7 +309,28 @@ export class MessagingService implements OnDestroy {
             });
 
             for (const [convId, userSet] of convMap.entries()) {
-                if (userSet.has(currentUserId) && userSet.has(otherUserId)) {
+                if (!userSet.has(currentUserId) || !userSet.has(otherUserId)) {
+                    continue;
+                }
+
+                const { data: fullParticipants, error: fullParticipantsError } = await this.supabase
+                    .from('participants')
+                    .select('user_id')
+                    .eq('conversation_id', convId);
+
+                if (fullParticipantsError) {
+                    throw fullParticipantsError;
+                }
+
+                const participantIds = new Set(
+                    (fullParticipants ?? []).map((participant: any) => participant.user_id)
+                );
+
+                if (
+                    participantIds.size === 2 &&
+                    participantIds.has(currentUserId) &&
+                    participantIds.has(otherUserId)
+                ) {
                     return convId;
                 }
             }
