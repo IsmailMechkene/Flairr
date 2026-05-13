@@ -141,13 +141,15 @@ console.log("FEED AUTHOR IDS =", excludedAuthorIds);
               id: poster.user_id,
               name: poster.full_name || (poster.email?.split('@')[0] ?? 'Unknown'),
               avatarUrl: poster.avatar_img || './assets/images/hama.png',
-              isFollowed: true // if it's in feed, we already follow them
+              isFollowed: false,
+              followStatus: 'none' as const
             }
           : {
               id: r.poster_id,
               name: 'Unknown',
               avatarUrl: './assets/images/hama.png',
-              isFollowed: false
+              isFollowed: false,
+              followStatus: 'none' as const
             };
 
         return {
