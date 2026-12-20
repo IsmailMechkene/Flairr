@@ -1,0 +1,30 @@
+# Database
+
+Flairr has no custom server. The Angular app talks to Supabase directly, and
+Row Level Security (RLS) policies decide what each user may read and write.
+
+## Migrations
+
+Run these in order in the Supabase SQL editor:
+
+1. `migrations/init.sql`: tables
+2. `migrations/002_rls.sql`: RLS policies, the signup trigger, and storage
+   bucket rules. It can be re-run safely. It drops every existing policy on
+   Flairr's tables first, so the file is the full set of rules.
+
+## Testing the RLS policies locally
+
+`migrations/tests/` runs the migrations against a plain local PostgreSQL. A
+small stub stands in for Supabase's `auth` and `storage` schemas. The suite
+then checks normal app actions and attacks as three different users.
+
+```sh
+createdb flairr_test
+psql -d flairr_test -f migrations/tests/supabase_stub.sql
+psql -d flairr_test -f migrations/init.sql
+psql -d flairr_test -f migrations/002_rls.sql
+psql -d flairr_test -f migrations/tests/rls_tests.sql   # prints PASS/FAIL per check
+dropdb flairr_test
+```
+
+Run the tests from this folder, against a throwaway database.
