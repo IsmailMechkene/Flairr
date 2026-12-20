@@ -125,7 +125,8 @@ CREATE TABLE IF NOT EXISTS comment_actions (
   CONSTRAINT fk_comment_actions_comment FOREIGN KEY (comment_id) REFERENCES comments(comment_id) ON DELETE CASCADE
 );
 
--- Request-follow
+-- Request-follow: the single source of truth for follows.
+-- status 'accepted' = A follows B; 'pending' = waiting on B; 'rejected' = declined.
 CREATE TABLE IF NOT EXISTS request_follow (
   id uuid UNIQUE DEFAULT gen_random_uuid(),
   requester_id uuid NOT NULL,
@@ -145,16 +146,6 @@ CREATE TABLE IF NOT EXISTS request_follow (
     FOREIGN KEY (requested_id) REFERENCES users(user_id) ON DELETE CASCADE
 );
 
-
--- Friends (followers)
-CREATE TABLE IF NOT EXISTS friends (
-  follower_id uuid NOT NULL,
-  followed_id uuid NOT NULL,
-  date_follow timestamptz DEFAULT now(),
-  PRIMARY KEY (follower_id, followed_id),
-  CONSTRAINT fk_friends_follower FOREIGN KEY (follower_id) REFERENCES users(user_id) ON DELETE CASCADE,
-  CONSTRAINT fk_friends_followed FOREIGN KEY (followed_id) REFERENCES users(user_id) ON DELETE CASCADE
-);
 
 -- Messages (main message table)
 CREATE TABLE IF NOT EXISTS conversations (

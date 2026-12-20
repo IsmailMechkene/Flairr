@@ -2,7 +2,6 @@ import { Injectable, signal } from "@angular/core";
 import { FriendsProfile } from '../../shared/model/friends-profile.type';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { SupabaseService } from '../../core/services/supabase.service';
-import { MessagingService } from './messaging.service';
 import { UserService } from './user.service';
 
 @Injectable({ providedIn: 'root' })
@@ -12,7 +11,6 @@ export class FriendsService {
 
   constructor(
     private supabaseService: SupabaseService,
-    private messagingService: MessagingService,
     private userService: UserService
   ) {
     this.supabase = this.supabaseService.client;
@@ -33,32 +31,6 @@ export class FriendsService {
   suggestions = this.suggestionsSig.asReadonly();
   loading = this.loadingSig.asReadonly();
   error = this.errorSig.asReadonly();
-
-  private async syncLegacyFriendEdge(followerId: string, followedId: string, shouldExist: boolean): Promise<void> {
-    const query = this.supabase.from('friends');
-
-    if (shouldExist) {
-      const { error } = await query.upsert(
-        { follower_id: followerId, followed_id: followedId },
-        { onConflict: 'follower_id,followed_id' }
-      );
-
-      if (error) {
-        throw error;
-      }
-
-      return;
-    }
-
-    const { error } = await query
-      .delete()
-      .eq('follower_id', followerId)
-      .eq('followed_id', followedId);
-
-    if (error) {
-      throw error;
-    }
-  }
 
   private async refreshCurrentUserRelationshipState(userId: string): Promise<void> {
     const currentUser = this.userService.currentUser();
@@ -236,7 +208,6 @@ export class FriendsService {
         throw error;
       }
 
-      await this.syncLegacyFriendEdge(requesterId, me, true);
       await this.refreshCurrentUserRelationshipState(me);
 
       this.friendRequestsSig.update(list =>
@@ -386,7 +357,6 @@ export class FriendsService {
         throw error;
       }
 
-      await this.syncLegacyFriendEdge(followerId, me, false);
       await this.refreshCurrentUserRelationshipState(me);
 
       this.followersSig.update(list =>
@@ -399,6 +369,7 @@ export class FriendsService {
     }
   }
 
+  /** Unfollow, or cancel a request that is still pending. */
   async unfollow(userId: string, me: string): Promise<void> {
     try {
       this.errorSig.set(null);
@@ -407,8 +378,7 @@ export class FriendsService {
         .from('request_follow')
         .delete()
         .eq('requester_id', me)
-        .eq('requested_id', userId)
-        .eq('status', 'accepted');
+        .eq('requested_id', userId);
 
       if (error) {
         console.error('Error unfollowing user:', error);
@@ -416,7 +386,6 @@ export class FriendsService {
         throw error;
       }
 
-      await this.syncLegacyFriendEdge(me, userId, false);
       await this.refreshCurrentUserRelationshipState(me);
 
       this.followingSig.update(list =>
@@ -425,22 +394,6 @@ export class FriendsService {
     } catch (error) {
       console.error('Failed to unfollow user:', error);
       this.errorSig.set('Failed to unfollow user');
-      throw error;
-    }
-  }
-
-  // MESSAGING
-  async getOrCreateConversation(me: string, other: string): Promise<string> {
-    try {
-      this.errorSig.set(null);
-      if (!me || !other) {
-        throw new Error('Both participant IDs are required');
-      }
-
-      return await this.messagingService.findOrCreateConversation(other);
-    } catch (error) {
-      console.error('Failed to get or create conversation:', error);
-      this.errorSig.set('Failed to create conversation');
       throw error;
     }
   }

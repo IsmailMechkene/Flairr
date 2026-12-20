@@ -8,6 +8,7 @@ import { MiniProfileCard } from "../../shared/components/mini-profile-card/mini-
 import { CardPanel } from "../../shared/components/card-panel/card-panel";
 import { UserService } from '../../core/services/user.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { FriendsService } from '../../core/services/friends.service';
 import { loadCommentCountsByFlurr } from '../../shared/utils/comment-counts';
 
 
@@ -38,7 +39,8 @@ export class FlurrDetailComponent implements OnInit {
     private route: ActivatedRoute,
     private router: Router,
     private userService: UserService,
-    private authService: AuthService
+    private authService: AuthService,
+    private friendsService: FriendsService
   ) {}
 
   async ngOnInit() {
@@ -176,12 +178,11 @@ export class FlurrDetailComponent implements OnInit {
   async followUser(userId: string) {
     const uid = await this.getUid();
     if (!uid) return;
-    await supabase.from('request_follow').upsert([{
-      requester_id: uid,
-      requested_id: userId,
-      status: 'pending',
-      responded_at: null
-    }], { onConflict: 'requester_id,requested_id' });
+    try {
+      await this.friendsService.sendFollowRequest(userId, uid);
+    } catch {
+      return; // keep the suggestion visible so the user can retry
+    }
     this.friendsSuggestions = this.friendsSuggestions.filter(u => u.id !== userId);
   }
 

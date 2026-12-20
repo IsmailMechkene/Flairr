@@ -396,20 +396,11 @@ export class Home implements OnInit {
     if (!uid) return;
     
     try {
-      await supabase.from('request_follow').upsert([{
-        requester_id: uid,
-        requested_id: userId,
-        status: 'pending',
-        responded_at: null
-      }], { onConflict: 'requester_id,requested_id' });
-      
-      // Remove from suggestions list immediately
+      await this.friendsService.sendFollowRequest(userId, uid);
       this.friendsSuggestions = this.friendsSuggestions.filter(u => u.id !== userId);
-      
-      console.log(`Sent follow request to user ${userId}`);
     } catch (error) {
+      // Suggestion stays visible so the user can retry.
       console.error('Error following user:', error);
-      throw error;
     }
   }
 

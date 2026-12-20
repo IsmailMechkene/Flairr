@@ -9,6 +9,7 @@ import { PostInfo } from '../../../model/post/post-info.type';
 import { MediaItem } from '../../../model/post/media-item.type';
 import { supabase } from '../../../../core/supabase/supabase.client'; // adjust path if needed
 import { UserService } from '../../../../core/services/user.service'; // adjust path if needed
+import { FriendsService } from '../../../../core/services/friends.service';
 import { GalleriaModule } from 'primeng/galleria';
 
 @Component({
@@ -57,6 +58,7 @@ export class Post implements OnInit, OnDestroy {
     private host: ElementRef<HTMLElement>,
     private dialog: MatDialog,
     private userService: UserService,
+    private friendsService: FriendsService,
     private cdr: ChangeDetectorRef
   ) {}
 
@@ -653,22 +655,9 @@ async loadComments(): Promise<void> {
     (this.post as any).author.isFollowed = false;
 
     try {
-      const { error } = await supabase
-        .from('request_follow')
-        .upsert([{
-          requester_id: uid,
-          requested_id: posterId,
-          status: 'pending',
-          responded_at: null
-        }], { onConflict: 'requester_id,requested_id' });
-      
-      if (error) {
-        console.warn('onFollow error', error);
-        (this.post as any).author.followStatus = previousStatus;
-        (this.post as any).author.isFollowed = previousStatus === 'accepted';
-      }
+      await this.friendsService.sendFollowRequest(posterId, uid);
     } catch (err) {
-      console.error('onFollow unexpected', err);
+      console.warn('onFollow error', err);
       (this.post as any).author.followStatus = previousStatus;
       (this.post as any).author.isFollowed = previousStatus === 'accepted';
     }
@@ -691,24 +680,10 @@ async loadComments(): Promise<void> {
     (this.post as any).author.isFollowed = false;
 
     try {
-      const { error } = await supabase
-        .from('request_follow')
-        .delete()
-        .match({ requester_id: uid, requested_id: posterId });
-      
-      if (error) {
-        console.warn('onUnfollow error', error);
-        (this.post as any).author.followStatus = previousStatus;
-        (this.post as any).author.isFollowed = previousStatus === 'accepted';
-      } else {
-        await supabase
-          .from('friends')
-          .delete()
-          .match({ follower_id: uid, followed_id: posterId });
-        this.postChanged.emit();
-      }
+      await this.friendsService.unfollow(posterId, uid);
+      this.postChanged.emit();
     } catch (err) {
-      console.error('onUnfollow unexpected', err);
+      console.warn('onUnfollow error', err);
       (this.post as any).author.followStatus = previousStatus;
       (this.post as any).author.isFollowed = previousStatus === 'accepted';
     }

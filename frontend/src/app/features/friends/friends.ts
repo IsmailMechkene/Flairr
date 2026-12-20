@@ -221,10 +221,7 @@ export class Friends implements OnInit {
 
     // ---------- OPEN CHAT ----------
     async openChat(userId: string) {
-        const convoId = await this.friendsService.getOrCreateConversation(
-            this.currentUserId,
-            userId
-        );
+        const convoId = await this.messagingService.findOrCreateConversation(userId);
 
         await this.router.navigate(['/messages'], {
             state: {

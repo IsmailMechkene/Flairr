@@ -338,12 +338,11 @@ console.log("FEED AUTHOR IDS =", excludedAuthorIds);
   async followUser(userId: string) {
     const uid = await this.getUid();
     if (!uid) return;
-    await supabase.from('request_follow').upsert([{
-      requester_id: uid,
-      requested_id: userId,
-      status: 'pending',
-      responded_at: null
-    }], { onConflict: 'requester_id,requested_id' });
+    try {
+      await this.friendsService.sendFollowRequest(userId, uid);
+    } catch {
+      return; // keep the suggestion visible so the user can retry
+    }
     this.friendsSuggestions = this.friendsSuggestions.filter(u => u.id !== userId);
   }
 

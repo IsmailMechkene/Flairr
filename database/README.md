@@ -11,6 +11,8 @@ Run these in order in the Supabase SQL editor:
 2. `migrations/002_rls.sql`: RLS policies, the signup trigger, and storage
    bucket rules. It can be re-run safely. It drops every existing policy on
    Flairr's tables first, so the file is the full set of rules.
+3. `migrations/003_drop_friends.sql`: drops the legacy `friends` table.
+   Follows live only in `request_follow` (`status = 'accepted'`).
 
 ## Testing the RLS policies locally
 
@@ -23,6 +25,7 @@ createdb flairr_test
 psql -d flairr_test -f migrations/tests/supabase_stub.sql
 psql -d flairr_test -f migrations/init.sql
 psql -d flairr_test -f migrations/002_rls.sql
+psql -d flairr_test -f migrations/003_drop_friends.sql
 psql -d flairr_test -f migrations/tests/rls_tests.sql   # prints PASS/FAIL per check
 dropdb flairr_test
 ```

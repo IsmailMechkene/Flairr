@@ -98,19 +98,22 @@ SELECT t('request_follow: cannot forge request from someone else', :C,
   $q$insert into request_follow(requester_id,requested_id,status) values ('bbbbbbbb-0000-0000-0000-000000000002','aaaaaaaa-0000-0000-0000-000000000001','pending') returning 'ok'$q$, 'ERR');
 SELECT t('request_follow: outsider cannot see pending request', :C,
   'select count(*)::text from request_follow', '0');
-SELECT t('friends: cannot add follower before acceptance', :B,
-  $q$insert into friends(follower_id,followed_id) values ('aaaaaaaa-0000-0000-0000-000000000001','bbbbbbbb-0000-0000-0000-000000000002') returning 'ok'$q$, 'ERR');
 SELECT t('request_follow: target accepts', :B,
   $q$with x as (update request_follow set status='accepted', responded_at=now() where requester_id='aaaaaaaa-0000-0000-0000-000000000001' and requested_id='bbbbbbbb-0000-0000-0000-000000000002' returning 1) select count(*)::text from x$q$, '1');
 SELECT t('request_follow: accepted follow is public', :C,
   'select count(*)::text from request_follow', '1');
-SELECT t('friends: target records follower after accept (upsert)', :B,
-  $q$insert into friends(follower_id,followed_id) values ('aaaaaaaa-0000-0000-0000-000000000001','bbbbbbbb-0000-0000-0000-000000000002')
-     on conflict (follower_id,followed_id) do update set date_follow=now() returning 'ok'$q$, 'ok');
-SELECT t('friends: cannot force someone to follow you', :C,
-  $q$insert into friends(follower_id,followed_id) values ('bbbbbbbb-0000-0000-0000-000000000002','cccccccc-0000-0000-0000-000000000003') returning 'ok'$q$, 'ERR');
-SELECT t('friends: outsider cannot delete edge', :C,
-  $q$with x as (delete from friends returning 1) select count(*)::text from x$q$, '0');
+SELECT t('request_follow: outsider cannot delete a follow', :C,
+  $q$with x as (delete from request_follow returning 1) select count(*)::text from x$q$, '0');
+-- FriendsService.unfollow: the requester deletes the row whatever its status.
+SELECT t('request_follow: C sends request to A', :C,
+  $q$insert into request_follow(requester_id,requested_id,status) values ('cccccccc-0000-0000-0000-000000000003','aaaaaaaa-0000-0000-0000-000000000001','pending') returning 'ok'$q$, 'ok');
+SELECT t('request_follow: requester cancels pending request (unfollow)', :C,
+  $q$with x as (delete from request_follow where requester_id='cccccccc-0000-0000-0000-000000000003' and requested_id='aaaaaaaa-0000-0000-0000-000000000001' returning 1) select count(*)::text from x$q$, '1');
+-- FriendsService.removeFollower: the followed user deletes the accepted row.
+SELECT t('request_follow: followed user removes follower', :B,
+  $q$with x as (delete from request_follow where requester_id='aaaaaaaa-0000-0000-0000-000000000001' and requested_id='bbbbbbbb-0000-0000-0000-000000000002' and status='accepted' returning 1) select count(*)::text from x$q$, '1');
+SELECT t('friends: legacy table is gone', :A,
+  $q$select to_regclass('public.friends')::text$q$, NULL);
 
 -- 6. Messaging (mirrors MessagingService.findOrCreateConversation)
 SELECT t('conversations: create + read back id', :A,

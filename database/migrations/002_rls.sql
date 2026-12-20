@@ -31,7 +31,7 @@ BEGIN
       AND tablename IN (
         'users', 'journeys', 'spaces', 'join_spaces', 'flurrs', 'flurr_files',
         'comments', 'flurr_action', 'likes', 'comment_actions', 'request_follow',
-        'friends', 'conversations', 'participants', 'messages', 'texte_msg',
+        'conversations', 'participants', 'messages', 'texte_msg',
         'conversation_reads', 'notifications'
       )
   LOOP
@@ -53,7 +53,6 @@ ALTER TABLE public.flurr_action       ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.likes              ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.comment_actions    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.request_follow     ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.friends            ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.conversations      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.participants       ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.messages           ENABLE ROW LEVEL SECURITY;
@@ -236,40 +235,6 @@ CREATE POLICY request_follow_update ON public.request_follow
 CREATE POLICY request_follow_delete ON public.request_follow
   FOR DELETE TO authenticated
   USING (requester_id = auth.uid() OR requested_id = auth.uid());
-
--- Legacy follow edges, kept in sync by FriendsService.
-CREATE POLICY friends_select ON public.friends
-  FOR SELECT TO authenticated USING (true);
-
--- You can follow someone yourself, or (when accepting a request) record the
--- requester as your follower, but only if that request really was accepted.
-CREATE POLICY friends_insert ON public.friends
-  FOR INSERT TO authenticated
-  WITH CHECK (
-    follower_id = auth.uid()
-    OR (followed_id = auth.uid() AND EXISTS (
-          SELECT 1 FROM public.request_follow r
-          WHERE r.requester_id = friends.follower_id
-            AND r.requested_id = auth.uid()
-            AND r.status = 'accepted'))
-  );
-
--- Upsert on conflict needs UPDATE too; same rule as insert.
-CREATE POLICY friends_update ON public.friends
-  FOR UPDATE TO authenticated
-  USING (follower_id = auth.uid() OR followed_id = auth.uid())
-  WITH CHECK (
-    follower_id = auth.uid()
-    OR (followed_id = auth.uid() AND EXISTS (
-          SELECT 1 FROM public.request_follow r
-          WHERE r.requester_id = friends.follower_id
-            AND r.requested_id = auth.uid()
-            AND r.status = 'accepted'))
-  );
-
-CREATE POLICY friends_delete ON public.friends
-  FOR DELETE TO authenticated
-  USING (follower_id = auth.uid() OR followed_id = auth.uid());
 
 -- -----------------------------------------------------------------------------
 -- 7. Messaging

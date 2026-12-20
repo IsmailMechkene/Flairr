@@ -1,6 +1,10 @@
 -- Minimal stand-in for what Supabase provides, so init.sql + 002_rls.sql run locally.
-CREATE ROLE anon NOLOGIN;
-CREATE ROLE authenticated NOLOGIN;
+-- Roles are cluster-wide, so they may already exist from an earlier test database.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN CREATE ROLE anon NOLOGIN; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
+END $$;
 
 CREATE SCHEMA auth;
 CREATE TABLE auth.users (
