@@ -3,7 +3,7 @@
 <article class="post-card" [attr.data-id]="post?.id">
   <header class="post-header">
     <div class="author">
-      <img class="avatar" [src]="post?.author?.avatarUrl || defaultAvatar" [alt]="post?.author?.name + ' avatar'">
+      <img class="avatar" loading="lazy" decoding="async" [src]="post?.author?.avatarUrl || defaultAvatar" [alt]="post?.author?.name + ' avatar'">
 
       <div class="meta">
         <div class="name-row">
@@ -54,13 +54,13 @@
 
       <div class="media" *ngIf="mediaCount > 0">
         <!--<ng-container *ngIf="firstMedia?.type === 'video'; else imageTpl">
-          <video class="media-item" controls [poster]="firstMedia?.thumbnailUrl">
+          <video class="media-item" controls preload="metadata" [poster]="firstMedia?.thumbnailUrl">
             <source [src]="firstMedia?.url" [type]="firstMedia?.mime">
           </video>
         </ng-container>
 
         <ng-template #imageTpl>
-          <img class="media-item" [src]="firstMedia?.url" [alt]="firstMedia?.filename || 'post image'">
+          <img class="media-item" loading="lazy" decoding="async" [src]="firstMedia?.url" [alt]="firstMedia?.filename || 'post image'">
         </ng-template>
 
         <div class="media-count" *ngIf="mediaCount > 1">+{{ mediaCount - 1 }}</div>-->
@@ -78,10 +78,10 @@
           <ng-template #item let-item>
             <ng-container [ngSwitch]="item.type">
               <!-- Image -->
-              <img *ngSwitchCase="'image'" [src]="item.url" class="galleria-media-item" />
+              <img *ngSwitchCase="'image'" loading="lazy" decoding="async" [src]="item.url" class="galleria-media-item" />
               
               <!-- Video -->
-              <video *ngSwitchCase="'video'" [src]="item.url" class="galleria-media-item" controls></video>
+              <video *ngSwitchCase="'video'" preload="metadata" [src]="item.url" class="galleria-media-item" controls></video>
             </ng-container>
           </ng-template>
         </p-galleria>

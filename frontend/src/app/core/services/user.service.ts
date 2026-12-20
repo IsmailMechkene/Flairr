@@ -35,19 +35,40 @@ export class UserService {
     } as User;
   }
 
-  async loadUserById(userId: string) {
-    console.log('UserService - Loading user by ID:', userId);
-    
+  // Loads in flight, by user id. The header and the page both load the current
+  // user on startup; they share one request instead of running it twice.
+  private inFlightLoads = new Map<string, Promise<{ data: any; error: any }>>();
+
+  loadUserById(userId: string) {
+    const existing = this.inFlightLoads.get(userId);
+    if (existing) return existing;
+
+    const load = this.fetchUserById(userId).finally(() => this.inFlightLoads.delete(userId));
+    this.inFlightLoads.set(userId, load);
+    return load;
+  }
+
+  private async fetchUserById(userId: string) {
     try {
-      // -------------------------
-      // 1) BASE USER ROW
-      // -------------------------
       const supabase = getSupabase();
-      const { data: userRow, error: userErr } = await supabase
-        .from('users')
-        .select('*')
-        .eq('user_id', userId)
-        .single();
+
+      // The profile row and its four counts are independent: fetch them together.
+      const [
+        { data: userRow, error: userErr },
+        { data: followers, error: followersErr },
+        { data: following, error: followingErr },
+        { data: journeys, error: journeysErr },
+        { data: flurrs, error: flurrsErr }
+      ] = await Promise.all([
+        supabase.from('users').select('*').eq('user_id', userId).single(),
+        // FOLLOWERS (people who follow this user)
+        supabase.from('request_follow').select('requester_id').eq('requested_id', userId).eq('status', 'accepted'),
+        // FOLLOWING (people this user follows)
+        supabase.from('request_follow').select('requested_id').eq('requester_id', userId).eq('status', 'accepted'),
+        supabase.from('journeys').select('journey_id').eq('user_id', userId),
+        // FLURRS (actual posts by this user, outside spaces)
+        supabase.from('flurrs').select('flurr_id').eq('poster_id', userId).is('space_id', null)
+      ]);
 
       if (userErr || !userRow) {
         console.error('UserService.loadUserById error', userErr);
@@ -55,66 +76,10 @@ export class UserService {
         return { data: null, error: userErr };
       }
 
-      console.log('UserService - Base user row loaded:', userRow);
-
-      // -------------------------
-      // 2) FOLLOWERS (people who follow this user)
-      // -------------------------
-      const { data: followers, error: followersErr } = await supabase
-        .from('request_follow')
-        .select('requester_id')
-        .eq('requested_id', userId)
-        .eq('status', 'accepted');
-
-      if (followersErr) {
-        console.warn('UserService - Followers error:', followersErr);
-      }
-
-      console.log('UserService - Followers loaded:', followers?.length || 0);
-
-      // -------------------------
-      // 3) FOLLOWING (people this user follows)
-      // -------------------------
-      const { data: following, error: followingErr } = await supabase
-        .from('request_follow')
-        .select('requested_id')
-        .eq('requester_id', userId)
-        .eq('status', 'accepted');
-
-      if (followingErr) {
-        console.warn('UserService - Following error:', followingErr);
-      }
-
-      console.log('UserService - Following loaded:', following?.length || 0);
-
-      // -------------------------
-      // 4) JOURNEYS
-      // -------------------------
-      const { data: journeys, error: journeysErr } = await supabase
-        .from('journeys')
-        .select('journey_id')
-        .eq('user_id', userId);
-
-      if (journeysErr) {
-        console.warn('UserService - Journeys error:', journeysErr);
-      }
-
-      console.log('UserService - Journeys loaded:', journeys?.length || 0);
-
-      // -------------------------
-      // 5) FLURRS (actual posts by this user)
-      // -------------------------
-      const { data: flurrs, error: flurrsErr } = await supabase
-        .from('flurrs')
-        .select('flurr_id')
-        .eq('poster_id', userId)
-        .is('space_id', null);
-
-      if (flurrsErr) {
-        console.warn('UserService - Flurrs error:', flurrsErr);
-      }
-
-      console.log('UserService - Flurrs loaded:', flurrs?.length || 0);
+      if (followersErr) console.warn('UserService - Followers error:', followersErr);
+      if (followingErr) console.warn('UserService - Following error:', followingErr);
+      if (journeysErr) console.warn('UserService - Journeys error:', journeysErr);
+      if (flurrsErr) console.warn('UserService - Flurrs error:', flurrsErr);
 
       // -------------------------
       // 6) MAP TO USER OBJECT

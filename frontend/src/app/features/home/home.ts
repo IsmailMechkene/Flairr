@@ -67,291 +67,214 @@ export class Home implements OnInit {
       const { data: sessionData } = await supabase.auth.getSession();
       const uid = sessionData.session?.user?.id ?? this.authService.getUserId() ?? null;
 
-      console.log('Home - Loading data for user:', uid);
-
-      if (uid) {
-        const result = await this.userService.loadFromAuthUserId(uid);
-        console.log('Home - User loaded:', result.data);
-      } else {
+      if (!uid) {
         this.userService.clearUser();
-      }
-
-      // -------------------------------------------------
-      // 1) GET FRIENDS (people I follow) - ONLY FRIENDS, NOT ME
-      // -------------------------------------------------
-      let feedAuthorIds: string[] = [];
-      if (uid) {
-        const { data: friends, error: friendsErr } = await supabase
-          .from('request_follow')
-          .select('requested_id')
-          .eq('requester_id', uid)
-          .eq('status', 'accepted')
-          .neq('requested_id', uid);
-
-        if (friendsErr) {
-          console.warn('friendsErr:', friendsErr);
-        } else if (friends && friends.length > 0) {
-          const friendIds: string[] = friends.map((f: any) => f.requested_id as string);
-          feedAuthorIds = Array.from(new Set(friendIds)).filter((id: string) => id !== uid);
-        }
-      }
-
-      console.log("UID =", uid);
-      console.log("FEED AUTHOR IDS =", feedAuthorIds);
-      console.log("FRIENDS (feed authors) =", feedAuthorIds);
-      console.log("Number of friends:", feedAuthorIds.length);
-
-      if (!uid || feedAuthorIds.length === 0) {
         this.posts = [];
-        console.log("No friends to show posts from - feed will be empty");
-      }
-
-      // -------------------------------------------------
-      // 2) FLURRS from friends ONLY (not your own posts)
-      // -------------------------------------------------
-      let flurrs: any[] = [];
-
-      if (feedAuthorIds.length > 0) {
-        const { data: flurrsData, error: flurrsErr } = await supabase
-          .from('flurrs')
-          .select(`
-            flurr_id,
-            type,
-            content,
-            date_publish,
-            created_at,
-            poster_id,
-            poster:poster_id(
-              user_id,
-              full_name,
-              avatar_img,
-              email
-            )
-          `)
-          .in('poster_id', feedAuthorIds)
-          .neq('poster_id', uid)
-          .order('created_at', { ascending: false })
-          .limit(100);
-
-        if (flurrsErr) {
-          console.warn('flurrsErr:', flurrsErr);
-        } else if (flurrsData) {
-          flurrs = flurrsData as any[];
-          console.log(`Loaded ${flurrs.length} posts from ${feedAuthorIds.length} friends`);
-          
-          if (flurrs.length > 0) {
-            const posterIds = flurrs.map(f => f.poster_id);
-            console.log("Poster IDs in feed:", posterIds);
-            console.log("Your ID:", uid);
-            
-            flurrs = flurrs.filter(f => f.poster_id !== uid);
-            console.log(`After filtering: ${flurrs.length} posts`);
-          }
-        }
-      } else {
-        console.log("No friends followed - feed will be empty");
-      }
-
-      // -------------------------------------------------
-      // 3) LOAD LIKES AND COMMENTS COUNTS
-      // -------------------------------------------------
-      const flurrIds = flurrs.map(f => f.flurr_id);
-      
-      const likesMap = new Map<string, number>();
-      if (flurrIds.length > 0) {
-        const { data: likesData } = await supabase
-          .from('flurr_action')
-          .select('flurr_id')
-          .in('flurr_id', flurrIds)
-          .eq('is_liked', true);
-
-        if (likesData) {
-          for (const like of likesData) {
-            const count = likesMap.get(like.flurr_id) || 0;
-            likesMap.set(like.flurr_id, count + 1);
-          }
-        }
-      }
-
-      const commentsMap = await loadCommentCountsByFlurr(supabase, flurrIds);
-
-      // -------------------------------------------------
-      // 4) CHECK USER'S LIKE STATUS FOR EACH POST
-      // -------------------------------------------------
-      const userLikesMap = new Map<string, boolean>();
-      if (uid && flurrIds.length > 0) {
-        const { data: userLikes } = await supabase
-          .from('flurr_action')
-          .select('flurr_id')
-          .eq('user_id', uid)
-          .in('flurr_id', flurrIds)
-          .eq('is_liked', true);
-
-        if (userLikes) {
-          for (const like of userLikes) {
-            userLikesMap.set(like.flurr_id, true);
-          }
-        }
-      }
-
-      // -------------------------------------------------
-      // 5) MAP POSTS WITH PROPER COUNTS
-      // -------------------------------------------------
-      this.posts = flurrs.map((r: any) => {
-        const posterRaw = r.poster;
-        const poster = Array.isArray(posterRaw) ? posterRaw[0] : posterRaw;
-
-        const author = poster
-          ? {
-              id: poster.user_id,
-              name: poster.full_name || (poster.email?.split('@')[0] ?? 'Unknown'),
-              avatarUrl: poster.avatar_img || './assets/images/hama.png',
-              isFollowed: true
-            }
-          : {
-              id: r.poster_id,
-              name: 'Unknown',
-              avatarUrl: './assets/images/hama.png',
-              isFollowed: false
-            };
-
-        return {
-          ...r,
-          id: r.flurr_id,
-          author,
-          createdAt: new Date(r.created_at),
-          reactions: { 
-            like: likesMap.get(r.flurr_id) || 0 
-          },
-          commentsCount: commentsMap.get(r.flurr_id) || 0,
-          userHasLiked: userLikesMap.get(r.flurr_id) || false
-        };
-      });
-
-      this.applySorting();
-
-      // -------------------------------------------------
-      // SPACES — SHORTCUTS
-      // -------------------------------------------------
-      const currentUserId = this.userService.currentUser()?.userID;
-
-      if (currentUserId) {
-        // Get space IDs the user has already joined
-        const { data: joinedSpaces } = await supabase
-          .from('join_spaces')
-          .select('space_id')
-          .eq('user_id', currentUserId);
-
-  const joinedIds = joinedSpaces?.map((js: any) => js.space_id) || [];
-
-        // Fetch spaces NOT joined AND NOT owned
-        const { data: spaces } = await supabase
-          .from('spaces')
-          .select('space_id, space_name, space_bio, avatar_img, space_owner')
-          .not('space_id', 'in', `(${joinedIds.join(',')})`)      // exclude joined spaces
-          .not('space_owner', 'eq', currentUserId)                // exclude spaces owned by the user
-          .order('created_at', { ascending: false })
-          .limit(3);
-
-        // Map spaces into shortcuts
-        if (spaces) {
-          this.shortcuts = spaces.map((s: any) => ({
-            id: s.space_id,
-            title: s.space_name,
-            imageUrl: s.avatar_img || './assets/images/hama.png',
-            withSubtitle: !!s.space_bio,
-            subtitle: s.space_bio ?? '',
-            withButton: true,
-            buttonText: 'Visit',
-            buttonAction: () => {
-              console.log('VISIT CLICKED', s.space_id);
-              this.router.navigate(['/spaces', s.space_id]);
-            }
-          }));
-        }
-      } else {
-        this.shortcuts = []; // not logged in
-      }
-
-
-      // -------------------------------------------------
-      // NOTIFICATIONS
-      // -------------------------------------------------
-      if (uid) {
-        const { data: notifs } = await supabase
-          .from('notifications')
-          .select('notification_id, type, content, actor_id, flurr_id, created_at')
-          .eq('user_id', uid)
-          .order('created_at', { ascending: false })
-          .limit(3);
-
-        if (notifs) {
-          this.notifications = await Promise.all(
-            notifs.map(async (n: any) => {
-              let actor = { full_name: 'Someone', avatar_img: './assets/images/hama.png' };
-
-              if (n.actor_id) {
-                const { data: actorRow } = await supabase
-                  .from('users')
-                  .select('full_name, avatar_img')
-                  .eq('user_id', n.actor_id)
-                  .single();
-
-                if (actorRow) {
-                  actor.full_name = actorRow.full_name;
-                  actor.avatar_img = actorRow.avatar_img || './assets/images/hama.png';
-                }
-              }
-
-              return {
-                id: n.notification_id,
-                title: actor.full_name,
-                imageUrl: actor.avatar_img,
-                withSubtitle: true,
-                subtitle: n.content,
-                subtitleOnSameLevel: true,
-                withIcon: true,
-                iconUrl: this.iconForNotificationType(n.type)
-              };
-            })
-          );
-        }
-      }
-
-      // -------------------------------------------------
-      // FRIENDS SUGGESTIONS - USING FRIENDSSERVICE
-      // -------------------------------------------------
-      if (uid) {
-        try {
-          await this.friendsService.loadSuggestions(uid);
-          const suggestions = this.friendsService.suggestions();
-          
-          this.friendsSuggestions = suggestions.slice(0, 6).map(u => ({
-            id: u.id,
-            title: u.name,
-            imageUrl: u.avatar || './assets/images/hama.png',
-            withSubtitle: true,
-            subtitle: u.mutuals > 0 ? `${u.mutuals} mutual${u.mutuals > 1 ? 's' : ''}` : 'Suggested user',
-            withButton: true,
-            buttonText: 'Follow',
-            buttonAction: () => this.followUser(u.id)
-          }));
-          
-          console.log('Loaded suggestions:', this.friendsSuggestions.length);
-        } catch (suggestionError) {
-          console.error('Error loading suggestions:', suggestionError);
-          // Fallback to empty array if suggestions fail
-          this.friendsSuggestions = [];
-        }
-      } else {
+        this.shortcuts = [];
+        this.notifications = [];
         this.friendsSuggestions = [];
+        return;
       }
 
+      // Every section is independent, so they all load at the same time.
+      await Promise.all([
+        this.userService.loadFromAuthUserId(uid),
+        this.loadFeed(uid),
+        this.loadShortcuts(uid),
+        this.loadNotificationsPanel(uid),
+        this.loadSuggestionsPanel(uid)
+      ]);
     } catch (e: any) {
       console.error('loadAllData error:', e);
       this.error = e?.message ?? 'Error loading data';
     } finally {
       this.loading = false;
+    }
+  }
+
+  /** Posts from people I follow (not my own), with like/comment counts. */
+  private async loadFeed(uid: string) {
+    const { data: friends, error: friendsErr } = await supabase
+      .from('request_follow')
+      .select('requested_id')
+      .eq('requester_id', uid)
+      .eq('status', 'accepted')
+      .neq('requested_id', uid);
+
+    if (friendsErr) {
+      console.warn('friendsErr:', friendsErr);
+    }
+
+    const feedAuthorIds = Array.from(
+      new Set((friends ?? []).map((f: any) => f.requested_id as string))
+    ).filter(id => id !== uid);
+
+    if (feedAuthorIds.length === 0) {
+      this.posts = [];
+      return;
+    }
+
+    const { data: flurrsData, error: flurrsErr } = await supabase
+      .from('flurrs')
+      .select(`
+        flurr_id,
+        type,
+        content,
+        date_publish,
+        created_at,
+        poster_id,
+        poster:poster_id(
+          user_id,
+          full_name,
+          avatar_img,
+          email
+        )
+      `)
+      .in('poster_id', feedAuthorIds)
+      .neq('poster_id', uid)
+      .order('created_at', { ascending: false })
+      .limit(100);
+
+    if (flurrsErr) {
+      console.warn('flurrsErr:', flurrsErr);
+    }
+
+    const flurrs = ((flurrsData ?? []) as any[]).filter(f => f.poster_id !== uid);
+    const flurrIds = flurrs.map(f => f.flurr_id);
+
+    if (flurrIds.length === 0) {
+      this.posts = [];
+      return;
+    }
+
+    // Like counts, comment counts and my own likes don't depend on each other.
+    const [{ data: likesData }, commentsMap, { data: userLikes }] = await Promise.all([
+      supabase
+        .from('flurr_action')
+        .select('flurr_id')
+        .in('flurr_id', flurrIds)
+        .eq('is_liked', true),
+      loadCommentCountsByFlurr(supabase, flurrIds),
+      supabase
+        .from('flurr_action')
+        .select('flurr_id')
+        .eq('user_id', uid)
+        .in('flurr_id', flurrIds)
+        .eq('is_liked', true)
+    ]);
+
+    const likesMap = new Map<string, number>();
+    for (const like of likesData ?? []) {
+      likesMap.set(like.flurr_id, (likesMap.get(like.flurr_id) || 0) + 1);
+    }
+
+    const userLikesMap = new Map<string, boolean>();
+    for (const like of userLikes ?? []) {
+      userLikesMap.set(like.flurr_id, true);
+    }
+
+    this.posts = flurrs.map((r: any) => {
+      const poster = Array.isArray(r.poster) ? r.poster[0] : r.poster;
+
+      const author = poster
+        ? {
+            id: poster.user_id,
+            name: poster.full_name || (poster.email?.split('@')[0] ?? 'Unknown'),
+            avatarUrl: poster.avatar_img || './assets/images/hama.png',
+            isFollowed: true
+          }
+        : {
+            id: r.poster_id,
+            name: 'Unknown',
+            avatarUrl: './assets/images/hama.png',
+            isFollowed: false
+          };
+
+      return {
+        ...r,
+        id: r.flurr_id,
+        author,
+        createdAt: new Date(r.created_at),
+        reactions: {
+          like: likesMap.get(r.flurr_id) || 0
+        },
+        commentsCount: commentsMap.get(r.flurr_id) || 0,
+        userHasLiked: userLikesMap.get(r.flurr_id) || false
+      };
+    });
+
+    this.applySorting();
+  }
+
+  /** Spaces I haven't joined and don't own. */
+  private async loadShortcuts(uid: string) {
+    const { data: joinedSpaces } = await supabase
+      .from('join_spaces')
+      .select('space_id')
+      .eq('user_id', uid);
+
+    const joinedIds = joinedSpaces?.map((js: any) => js.space_id) || [];
+
+    const { data: spaces } = await supabase
+      .from('spaces')
+      .select('space_id, space_name, space_bio, avatar_img, space_owner')
+      .not('space_id', 'in', `(${joinedIds.join(',')})`)      // exclude joined spaces
+      .not('space_owner', 'eq', uid)                          // exclude spaces owned by the user
+      .order('created_at', { ascending: false })
+      .limit(3);
+
+    this.shortcuts = (spaces ?? []).map((s: any) => ({
+      id: s.space_id,
+      title: s.space_name,
+      imageUrl: s.avatar_img || './assets/images/hama.png',
+      withSubtitle: !!s.space_bio,
+      subtitle: s.space_bio ?? '',
+      withButton: true,
+      buttonText: 'Visit',
+      buttonAction: () => this.router.navigate(['/spaces', s.space_id])
+    }));
+  }
+
+  /** Latest 3 notifications, with the actor embedded in the same query. */
+  private async loadNotificationsPanel(uid: string) {
+    const { data: notifs } = await supabase
+      .from('notifications')
+      .select('notification_id, type, content, actor_id, flurr_id, created_at, actor:actor_id(full_name, avatar_img)')
+      .eq('user_id', uid)
+      .order('created_at', { ascending: false })
+      .limit(3);
+
+    this.notifications = (notifs ?? []).map((n: any) => {
+      const actorRow = Array.isArray(n.actor) ? n.actor[0] : n.actor;
+      return {
+        id: n.notification_id,
+        title: actorRow?.full_name ?? 'Someone',
+        imageUrl: actorRow?.avatar_img || './assets/images/hama.png',
+        withSubtitle: true,
+        subtitle: n.content,
+        subtitleOnSameLevel: true,
+        withIcon: true,
+        iconUrl: this.iconForNotificationType(n.type)
+      };
+    });
+  }
+
+  private async loadSuggestionsPanel(uid: string) {
+    try {
+      await this.friendsService.loadSuggestions(uid);
+      this.friendsSuggestions = this.friendsService.suggestions().slice(0, 6).map(u => ({
+        id: u.id,
+        title: u.name,
+        imageUrl: u.avatar || './assets/images/hama.png',
+        withSubtitle: true,
+        subtitle: u.mutuals > 0 ? `${u.mutuals} mutual${u.mutuals > 1 ? 's' : ''}` : 'Suggested user',
+        withButton: true,
+        buttonText: 'Follow',
+        buttonAction: () => this.followUser(u.id)
+      }));
+    } catch (suggestionError) {
+      console.error('Error loading suggestions:', suggestionError);
+      this.friendsSuggestions = [];
     }
   }
 

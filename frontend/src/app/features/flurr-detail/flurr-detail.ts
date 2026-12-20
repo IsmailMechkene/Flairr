@@ -102,7 +102,7 @@ export class FlurrDetailComponent implements OnInit {
       if (uid) {
         const { data: notifs } = await supabase
           .from('notifications')
-          .select('notification_id, type, content, actor_id, flurr_id, created_at')
+          .select('notification_id, type, content, actor_id, flurr_id, created_at, actor:actor_id(full_name, avatar_img)')
           .eq('user_id', uid)
           .order('created_at', { ascending: false })
           .limit(3);
@@ -112,17 +112,11 @@ export class FlurrDetailComponent implements OnInit {
             notifs.map(async (n: any) => {
               let actor = { full_name: 'Someone', avatar_img: './assets/images/hama.png' };
 
-              if (n.actor_id) {
-                const { data: actorRow } = await supabase
-                  .from('users')
-                  .select('full_name, avatar_img')
-                  .eq('user_id', n.actor_id)
-                  .single();
-
-                if (actorRow) {
-                  actor.full_name = actorRow.full_name;
-                  actor.avatar_img = actorRow.avatar_img || './assets/images/hama.png';
-                }
+              // Actor comes embedded in the notifications query (no per-row lookup).
+              const actorRow = Array.isArray(n.actor) ? n.actor[0] : n.actor;
+              if (actorRow) {
+                actor.full_name = actorRow.full_name;
+                actor.avatar_img = actorRow.avatar_img || './assets/images/hama.png';
               }
 
               return {
@@ -288,13 +282,14 @@ export class FlurrDetailComponent implements OnInit {
 
   async loadCurrentUser() {
     try {
-      const { data } = await supabase.auth.getUser();
-      if (!data.user) return;
+      const { data } = await supabase.auth.getSession();
+      const authUser = data.session?.user;
+      if (!authUser) return;
 
       const { data: userData } = await supabase
         .from('users')
         .select('full_name, avatar_img')
-        .eq('user_id', data.user.id)
+        .eq('user_id', authUser.id)
         .single();
 
       this.currentUser = {

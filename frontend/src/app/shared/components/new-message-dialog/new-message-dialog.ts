@@ -57,7 +57,8 @@ export class NewMessageDialogComponent implements OnInit {
 
     try {
       // Get current user to exclude from results
-      const { data: { user: currentUser } } = await supabase.auth.getUser();
+      const { data: { session } } = await supabase.auth.getSession();
+      const currentUser = session?.user;
       
       const { data, error } = await supabase
         .from('users')

@@ -77,13 +77,14 @@ export class Notifications implements OnInit, OnDestroy {
   }
   async loadCurrentUser() {
     try {
-      const { data } = await supabase.auth.getUser();
-      if (!data.user) return;
+      const { data } = await supabase.auth.getSession();
+      const authUser = data.session?.user;
+      if (!authUser) return;
 
       const { data: userData } = await supabase
         .from('users')
         .select('full_name, avatar_img')
-        .eq('user_id', data.user.id)
+        .eq('user_id', authUser.id)
         .single();
 
       this.currentUser = {

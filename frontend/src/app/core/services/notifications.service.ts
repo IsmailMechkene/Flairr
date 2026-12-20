@@ -38,8 +38,9 @@ export class NotificationsService {
     }
     
     async getUserId(): Promise<string | null> {
-        const { data } = await this.supabase.auth.getUser();
-        return data.user?.id ?? null;
+        // getSession() reads the local session; getUser() would call the auth server every time.
+        const { data } = await this.supabase.auth.getSession();
+        return data.session?.user?.id ?? null;
     }
 
     /**
@@ -76,7 +77,7 @@ export class NotificationsService {
             // Step 1: Get notifications (without join)
             const { data: notifs, error } = await this.supabase
                 .from('notifications')
-                .select('notification_id, user_id, type, content, actor_id, flurr_id, created_at, status')
+                .select('notification_id, user_id, type, content, actor_id, flurr_id, created_at, status, actor:actor_id(full_name, avatar_img)')
                 .eq('user_id', userId)
                 .order('created_at', { ascending: false })
                 .limit(50);
@@ -98,22 +99,11 @@ export class NotificationsService {
                     let actorName = 'Someone';
                     let actorAvatar = 'assets/images/default-profile-picture.png';
 
-                    // Fetch actor details if actor_id exists
-                    if (n.actor_id) {
-                        try {
-                            const { data: actorRow, error: actorError } = await this.supabase
-                                .from('users')
-                                .select('full_name, avatar_img')
-                                .eq('user_id', n.actor_id)
-                                .single();
-
-                            if (!actorError && actorRow) {
-                                actorName = actorRow.full_name || 'Someone';
-                                actorAvatar = actorRow.avatar_img || 'assets/images/default-profile-picture.png';
-                            }
-                        } catch (err) {
-                            console.warn('Error fetching actor for notification:', n.notification_id, err);
-                        }
+                    // Actor comes embedded in the query above (no per-row lookup).
+                    const actorRow = Array.isArray(n.actor) ? n.actor[0] : n.actor;
+                    if (actorRow) {
+                        actorName = actorRow.full_name || 'Someone';
+                        actorAvatar = actorRow.avatar_img || 'assets/images/default-profile-picture.png';
                     }
 
                     return {

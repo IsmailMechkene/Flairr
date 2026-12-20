@@ -42,7 +42,8 @@ export class FriendsService {
   }
 
   // SUGGESTIONS
-  async loadSuggestions(me: string): Promise<void> {
+  /** People I don't follow or have pending requests with. Capped: never the whole users table. */
+  async loadSuggestions(me: string, limit = 50): Promise<void> {
     try {
       this.loadingSig.set(true);
       this.errorSig.set(null);
@@ -51,7 +52,8 @@ export class FriendsService {
 
       let query = this.supabase
         .from('users')
-        .select('user_id, full_name, avatar_img, cover_img');
+        .select('user_id, full_name, avatar_img, cover_img')
+        .limit(limit);
 
       if (excludedIds.length > 0) {
         query = query.not('user_id', 'in', `(${excludedIds.join(',')})`);

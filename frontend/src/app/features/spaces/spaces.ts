@@ -235,7 +235,7 @@ export class Spaces implements OnInit {
       if (uid) {
         const { data: notifs } = await supabase
           .from('notifications')
-          .select('notification_id, type, content, actor_id, flurr_id, created_at')
+          .select('notification_id, type, content, actor_id, flurr_id, created_at, actor:actor_id(full_name, avatar_img)')
           .eq('user_id', uid)
           .order('created_at', { ascending: false })
           .limit(3);
@@ -245,17 +245,11 @@ export class Spaces implements OnInit {
             notifs.map(async (n: any) => {
               let actor = { full_name: 'Someone', avatar_img: './assets/images/hama.png' };
 
-              if (n.actor_id) {
-                const { data: actorRow } = await supabase
-                  .from('users')
-                  .select('full_name, avatar_img')
-                  .eq('user_id', n.actor_id)
-                  .single();
-
-                if (actorRow) {
-                  actor.full_name = actorRow.full_name;
-                  actor.avatar_img = actorRow.avatar_img || './assets/images/hama.png';
-                }
+              // Actor comes embedded in the notifications query (no per-row lookup).
+              const actorRow = Array.isArray(n.actor) ? n.actor[0] : n.actor;
+              if (actorRow) {
+                actor.full_name = actorRow.full_name;
+                actor.avatar_img = actorRow.avatar_img || './assets/images/hama.png';
               }
 
               return {

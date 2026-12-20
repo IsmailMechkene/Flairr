@@ -10,6 +10,8 @@ import { MediaItem } from '../../../model/post/media-item.type';
 import { supabase } from '../../../../core/supabase/supabase.client'; // adjust path if needed
 import { UserService } from '../../../../core/services/user.service'; // adjust path if needed
 import { FriendsService } from '../../../../core/services/friends.service';
+import { PostDataLoader } from '../../../../core/services/post-data-loader.service';
+import { fetchCommentSubtrees } from '../../../utils/comment-counts';
 import { GalleriaModule } from 'primeng/galleria';
 
 @Component({
@@ -26,21 +28,7 @@ export class Post implements OnInit, OnDestroy {
     { breakpoint: '560px', numVisible: 1 }
   ];
 
-  @Input() post: PostInfo | null = {
-    id: 'p1',
-    title: 'Flairr Journey: #Building_my_first_full-stack_app',
-    author: { id: 'u1', name: 'Catharina', avatarUrl: 'assets/icons/post/avatar2-img.avif', title: '', isFollowed: false },
-    content: "🚀 Just finished connecting my Angular frontend #hhahaa to my Node.js API!",
-    media: [
-      { url: 'assets/post-tests/hero_slide1.jpg', type: 'image', filename: 'screenshot.png' },
-      { url: 'assets/post-tests/hero_slide2.jpg', type: 'image', filename: 'screenshot.png' }, 
-      { url: 'assets/post-tests/hero_slide3.jpg', type: 'image', filename: 'screenshot.png' },    
-    ],
-    reactions: { like: 232 },
-    commentsCount: 120,
-    viewsCount: 1500,
-    createdAt: new Date()
-  };
+  @Input() post: PostInfo | null = null;
   @Input() show: number = 0;
   @Input() currentUser: { name: string; avatarUrl: string | null } | null = null;
   @Output() postChanged = new EventEmitter<void>();
@@ -59,6 +47,7 @@ export class Post implements OnInit, OnDestroy {
     private dialog: MatDialog,
     private userService: UserService,
     private friendsService: FriendsService,
+    private loader: PostDataLoader,
     private cdr: ChangeDetectorRef
   ) {}
 
@@ -66,25 +55,13 @@ export class Post implements OnInit, OnDestroy {
   private async loadPostMedia(): Promise<void> {
     if (!this.post) return;
 
+    if (this.post.media && this.post.media.length > 0) return; // already supplied by the feed
+
     try {
       const flurrId = this.post.id ?? (this.post as any).flurr_id;
-      const { data: files, error } = await supabase
-        .from('flurr_files')
-        .select('link_url, type')
-        .eq('flurr_id', flurrId);
-
-      if (error) {
-        console.warn('Failed to fetch flurr_files:', error);
-        return;
-      }
-
-      if (files && files.length > 0) {
-        // map to your MediaItem shape
-        this.post.media = files.map((f: any) => ({
-          url: f.link_url,
-          type: f.type,
-          filename: f.link_url.split('/').pop() || ''
-        }));
+      const files = await this.loader.media(flurrId);
+      if (files.length > 0) {
+        this.post.media = files as MediaItem[];
       }
     } catch (err) {
       console.error('Unexpected error fetching media:', err);
@@ -162,16 +139,8 @@ export class Post implements OnInit, OnDestroy {
     if (!posterId) return;
 
     try {
-      const { data, error } = await supabase
-        .from('users')
-        .select('user_id, full_name, avatar_img, email')
-        .eq('user_id', posterId)
-        .single();
-
-      if (error) {
-        console.warn('ensureAuthorLoaded error', error);
-        return;
-      }
+      const data = await this.loader.author(posterId);
+      if (!data) return;
 
       const name = data.full_name ?? (data.email ? data.email.split('@')[0] : 'Unknown');
       (this.post as any).author = {
@@ -195,25 +164,8 @@ export class Post implements OnInit, OnDestroy {
     if (!uid) return;
 
     try {
-      const { data, error } = await supabase
-        .from('request_follow')
-        .select('status')
-        .eq('requester_id', uid)
-        .eq('requested_id', posterId)
-        .limit(1);
-
-      if (error) {
-        console.warn('refreshFollowState error', error);
-        return;
-      }
-
+      const followStatus = await this.loader.followStatus(uid, posterId);
       (this.post as any).author = (this.post as any).author || {};
-      const followStatus = data?.[0]?.status === 'accepted'
-        ? 'accepted'
-        : data?.[0]?.status === 'pending'
-          ? 'pending'
-          : 'none';
-
       (this.post as any).author.followStatus = followStatus;
       (this.post as any).author.isFollowed = followStatus === 'accepted';
     } catch (err) {
@@ -228,21 +180,7 @@ export class Post implements OnInit, OnDestroy {
     const flurrId = (this.post as any).id ?? (this.post as any).flurr_id;
 
     try {
-      const { data, error } = await supabase
-        .from('flurr_action')
-        .select('is_liked')
-        .eq('user_id', uid)
-        .eq('flurr_id', flurrId)
-        .eq('is_liked', true)
-        .is('comment_id', null)
-        .limit(1);
-
-      if (error) {
-        console.warn('refreshLikeState error', error);
-        return;
-      }
-
-      (this.post as any).userHasLiked = (data && data.length > 0);
+      (this.post as any).userHasLiked = await this.loader.hasLiked(uid, flurrId);
     } catch (err) {
       console.error('refreshLikeState unexpected', err);
     }
@@ -253,20 +191,9 @@ export class Post implements OnInit, OnDestroy {
     const flurrId = (this.post as any).id ?? (this.post as any).flurr_id;
 
     try {
-      const { count, error } = await supabase
-        .from('flurr_action')
-        .select('*', { count: 'exact', head: true })
-        .eq('flurr_id', flurrId)
-        .eq('is_liked', true)
-        .is('comment_id', null);
-
-      if (error) {
-        console.warn('loadLikeCount error', error);
-        return;
-      }
-
+      const count = await this.loader.likeCount(flurrId);
       this.post.reactions = this.post.reactions || {};
-      this.post.reactions['like'] = count ?? 0;
+      this.post.reactions['like'] = count;
     } catch (err) {
       console.error('loadLikeCount unexpected', err);
     }
@@ -309,10 +236,10 @@ async loadComments(): Promise<void> {
     );
     console.log('Root comment IDs:', rootCommentIds);
 
-    // Step 2: Get ALL comments (root + their replies) WITH user_id
-    const { data: allComments, error: commentsErr } = await supabase
-      .from('comments')
-      .select(`
+    // Step 2: Get this post's comment trees only (roots + replies at any depth)
+    let allComments: any[];
+    try {
+      allComments = await fetchCommentSubtrees(supabase, rootCommentIds as string[], `
         comment_id,
         content,
         user_id,
@@ -324,21 +251,14 @@ async loadComments(): Promise<void> {
           avatar_img,
           email
         )
-      `)
-      .order('created_at', { ascending: true });
-
-    if (commentsErr) {
+      `);
+    } catch (commentsErr) {
       console.warn('loadComments error', commentsErr);
       return;
     }
 
-    console.log('Total comments in database:', allComments?.length || 0);
-
-    if (!allComments) {
-      this.post.comments = [];
-      this.post.commentsCount = 0;
-      return;
-    }
+    // Oldest first, as before (the tree is built in this order).
+    allComments.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
 
     const commentsById = new Map<string, any>();
     const childrenByParent = new Map<string, any[]>();
@@ -407,13 +327,11 @@ async loadComments(): Promise<void> {
       // Check if this is a root comment
       if (rootCommentIds.includes(c.comment_id)) {
         rootComments.push(node);
-        console.log('  → Root comment:', c.comment_id.substring(0, 8));
       } else if (c.suprerior_comment_id) {
         // This is a reply
         const parent = commentMap.get(c.suprerior_comment_id);
         if (parent) {
           parent.addAnwser(node);
-          console.log('  → Reply:', c.comment_id.substring(0, 8), 'to', c.suprerior_comment_id.substring(0, 8));
         }
       }
     }

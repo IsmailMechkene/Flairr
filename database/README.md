@@ -13,6 +13,8 @@ Run these in order in the Supabase SQL editor:
    Flairr's tables first, so the file is the full set of rules.
 3. `migrations/003_drop_friends.sql`: drops the legacy `friends` table.
    Follows live only in `request_follow` (`status = 'accepted'`).
+4. `migrations/004_indexes.sql`: indexes on the columns feeds, comments,
+   likes, messages and notifications filter by. Safe to run at any time.
 
 ## Testing the RLS policies locally
 

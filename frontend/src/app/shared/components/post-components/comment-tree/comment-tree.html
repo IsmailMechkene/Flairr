@@ -2,6 +2,8 @@
   <div class="comment-header">
     <img
       class="avatar"
+      loading="lazy"
+      decoding="async"
       [src]="comment.author?.avatarUrl || '../../assets/avatar-img.avif'"
       [alt]="comment.author?.name || 'User'"
     />

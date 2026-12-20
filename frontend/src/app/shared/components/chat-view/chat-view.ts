@@ -123,7 +123,7 @@ export class ChatView implements OnChanges, AfterViewChecked, OnDestroy {
       content: payload,
       created_at: new Date().toISOString(),
       from: 'me',
-      avatar: 'assets/images/profile-picture-test.jpg',
+      avatar: 'assets/images/profile-picture-test.webp',
       authorName: 'You',
       conversation_id: this.convId!,
       authorId: ''
@@ -185,7 +185,7 @@ export class ChatView implements OnChanges, AfterViewChecked, OnDestroy {
       content: payload,
       created_at: new Date().toISOString(),
       from: 'me',
-      avatar: 'assets/images/profile-picture-test.jpg',
+      avatar: 'assets/images/profile-picture-test.webp',
       authorName: 'You',
       conversation_id: this.convId!,
       authorId: ''

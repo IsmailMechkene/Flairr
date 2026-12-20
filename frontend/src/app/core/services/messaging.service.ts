@@ -4,6 +4,7 @@ import { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 
 import { Contact, DbMessageRow, DbUserRow, Message } from '../../shared/model/messaging.models';
 import { SupabaseService } from './supabase.service';
+import { selectIn } from '../../shared/utils/supabase-batch';
 
 @Injectable({ providedIn: 'root' })
 export class MessagingService implements OnDestroy {
@@ -30,23 +31,24 @@ export class MessagingService implements OnDestroy {
     }
 
     async getCurrentUserId(): Promise<string> {
-        const { data, error } = await this.supabase.auth.getUser();
+        // getSession() reads the local session; getUser() would call the auth server every time.
+        const { data, error } = await this.supabase.auth.getSession();
         if (error) throw error;
 
-        const user = data?.user;
+        const user = data?.session?.user;
         if (!user) throw new Error('No authenticated user found');
 
         return user.id;
     }
 
     async getCurrentUser() {
-        const { data, error } = await this.supabase.auth.getUser();
+        const { data, error } = await this.supabase.auth.getSession();
         if (error) {
             console.error('AUTH ERROR:', error);
             return null;
         }
 
-        return data.user;
+        return data.session?.user ?? null;
     }
 
     private async fetchUserCached(userId: string): Promise<DbUserRow | null> {
@@ -193,6 +195,26 @@ export class MessagingService implements OnDestroy {
         }
     }
 
+    /** Messages from the other person newer than lastReadAt (all of them if never read). */
+    private async countUnread(conversationId: string, currentUserId: string, lastReadAt: string | null): Promise<number> {
+        let query = this.supabase
+            .from('messages')
+            .select('id', { count: 'exact', head: true })
+            .eq('conversation_id', conversationId)
+            .neq('author_id', currentUserId);
+
+        if (lastReadAt) {
+            query = query.gt('created_at', lastReadAt);
+        }
+
+        const { count, error } = await query;
+        if (error) {
+            console.error('Error counting unread messages:', error);
+            return 0;
+        }
+        return count || 0;
+    }
+
     async fetchConversations(): Promise<Contact[]> {
         const currentUserId = await this.getCurrentUserId();
 
@@ -204,59 +226,57 @@ export class MessagingService implements OnDestroy {
         if (partsErr) throw partsErr;
         if (!parts || parts.length === 0) return [];
 
-        const convIds = Array.from(new Set(parts.map((p: any) => p.conversation_id)));
+        const convIds = Array.from(new Set(parts.map((p: any) => p.conversation_id as string)));
+
+        // Batched lookups shared by every conversation: who the other person is,
+        // their profile, and where I stopped reading.
+        const [allParticipants, readRows] = await Promise.all([
+            selectIn(this.supabase, 'participants', 'conversation_id, user_id', 'conversation_id', convIds),
+            selectIn(this.supabase, 'conversation_reads', 'conversation_id, last_read_at', 'conversation_id', convIds,
+                q => q.eq('user_id', currentUserId))
+        ]);
+
+        const otherUserByConv = new Map<string, string>();
+        for (const p of allParticipants) {
+            if (p.user_id !== currentUserId) otherUserByConv.set(p.conversation_id, p.user_id);
+        }
+
+        const lastReadByConv = new Map<string, string | null>(
+            readRows.map((r: any) => [r.conversation_id, r.last_read_at])
+        );
+
+        const otherIds = Array.from(new Set(otherUserByConv.values()));
+        const userRows = await selectIn(this.supabase, 'users', 'user_id, full_name, avatar_img', 'user_id', otherIds);
+        const usersById = new Map<string, DbUserRow>();
+        for (const row of userRows) {
+            usersById.set(row.user_id, row);
+            this.userCache.set(row.user_id, row);
+        }
 
         const contacts: Contact[] = await Promise.all(
             convIds.map(async (convId: string) => {
-                const { data: allParticipants, error: allPartsErr } = await this.supabase
-                    .from('participants')
-                    .select('user_id')
-                    .eq('conversation_id', convId);
-
-                if (allPartsErr) throw allPartsErr;
-
-                const otherUserIds =
-                    allParticipants
-                        ?.map((p: any) => p.user_id)
-                        .filter((uid: string) => uid !== currentUserId) || [];
-
-                const otherUserId = otherUserIds.length > 0 ? otherUserIds[0] : currentUserId;
-
-                let otherUser: DbUserRow = {
+                const otherUserId = otherUserByConv.get(convId) ?? currentUserId;
+                const otherUser: DbUserRow = usersById.get(otherUserId) ?? {
                     user_id: otherUserId,
                     full_name: null,
                     avatar_img: null
                 };
 
-                try {
-                    const { data: userRow, error: userErr } = await this.supabase
-                        .from('users')
-                        .select('user_id, full_name, avatar_img')
-                        .eq('user_id', otherUserId)
-                        .limit(1)
-                        .single();
-
-                    if (!userErr && userRow) {
-                        otherUser = userRow;
-                        this.userCache.set(otherUserId, userRow);
-                    }
-                } catch {
-                    if (!this.userCache.has(otherUserId)) {
-                        this.userCache.set(otherUserId, null);
-                    }
-                }
-
-                const { data: lastMsgRows, error: lastErr } = await this.supabase
-                    .from('messages')
-                    .select('id, content, created_at, author_id')
-                    .eq('conversation_id', convId)
-                    .order('created_at', { ascending: false })
-                    .limit(1);
+                // The latest message and the unread count still need one query
+                // each per conversation; they run in parallel.
+                const [{ data: lastMsgRows, error: lastErr }, unreadCount] = await Promise.all([
+                    this.supabase
+                        .from('messages')
+                        .select('id, content, created_at, author_id')
+                        .eq('conversation_id', convId)
+                        .order('created_at', { ascending: false })
+                        .limit(1),
+                    this.countUnread(convId, currentUserId, lastReadByConv.get(convId) ?? null)
+                ]);
 
                 if (lastErr) throw lastErr;
 
                 const lastMsg = lastMsgRows && lastMsgRows.length ? lastMsgRows[0] : null;
-                const unreadCount = await this.getUnreadCount(convId);
 
                 return {
                     id: otherUser.user_id,

@@ -1,11 +1,9 @@
-import { Component, ElementRef, HostListener, ViewChild, OnInit } from '@angular/core';
+import { Component, ElementRef, HostListener, ViewChild, OnInit, Injector } from '@angular/core';
 import { CommonModule, NgIf } from '@angular/common';
 import { Router, RouterModule, NavigationEnd } from '@angular/router';
-import { MatDialog } from '@angular/material/dialog';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { supabase } from '../../../core/supabase/supabase.client';
-import { LogoutDialog } from '../logout-dialog/logout-dialog';
 import { effect } from '@angular/core';
 import { UserService } from '../../../core/services/user.service';
 
@@ -75,7 +73,7 @@ export class FlurrHeaderComponent {
         private elementRef: ElementRef<HTMLElement>,
         private router: Router,
         private auth: AuthService,
-        private dialog: MatDialog,
+        private injector: Injector,
         private userService: UserService
     ) {
         effect(() => {
@@ -258,8 +256,15 @@ export class FlurrHeaderComponent {
 
     /* ================= LOGOUT ================= */
 
-    openLogoutDialog() {
-        const dialogRef = this.dialog.open(LogoutDialog, {
+    // Material's dialog (and the CDK overlay behind it) is only needed when the
+    // user logs out, so it's loaded on demand instead of with every page.
+    async openLogoutDialog() {
+        const [{ MatDialog }, { LogoutDialog }] = await Promise.all([
+            import('@angular/material/dialog'),
+            import('../logout-dialog/logout-dialog')
+        ]);
+
+        const dialogRef = this.injector.get(MatDialog).open(LogoutDialog, {
             panelClass: 'custom-flurr-creation-dialog'
         });
 

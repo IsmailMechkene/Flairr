@@ -51,7 +51,7 @@
 
 .poster {
   flex: 1;
-  background-image: url("/assets/images/signin/poster.png");
+  background-image: url("/assets/images/signin/poster.webp");
   background-size: cover;
   background-position: center center;
   background-repeat: no-repeat;
