@@ -72,7 +72,7 @@
   margin: 0;
   font-size: 1.25rem;
   font-weight: 700;
-  color: #1a1a1a;
+  color: var(--ink);
   letter-spacing: -0.3px;
 }
 
@@ -80,7 +80,7 @@
   margin: 0 0 24px;
   font-size: 0.95rem;
   line-height: 1.6;
-  color: #666;
+  color: var(--muted);
   padding-left: 58px;
 }
 
@@ -111,7 +111,7 @@ button {
 
 .cancel:hover {
   background: #e8e8e8;
-  color: #333;
+  color: var(--ink);
   transform: translateY(-1px);
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
 }
@@ -139,7 +139,7 @@ button {
 }
 
 button:focus-visible {
-  outline: 2px solid #e53935;
+  outline: 2px solid var(--danger);
   outline-offset: 2px;
 }
 

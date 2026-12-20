@@ -57,7 +57,7 @@
 }
 .placeholder-body p {
   margin: 0 0 14px 0;
-  color: #6b7f68;
+  color: var(--muted);
   font-size: 14px;
   line-height: 1.4;
   max-width: 440px;
@@ -69,7 +69,7 @@
   gap: 10px;
 }
 .btn-secondary {
-  background: #609966;
+  background: var(--leaf-ink);
   color: #fff;
   border: none;
   padding: 8px 14px;
@@ -78,7 +78,7 @@
   cursor: pointer;
   font-size: 14px;
 }
-.btn-secondary:hover { background: #4f8654; }
+.btn-secondary:hover { background: var(--leaf-strong); }
 
 /* small screens: stack vertically */
 @media (max-width: 900px) {

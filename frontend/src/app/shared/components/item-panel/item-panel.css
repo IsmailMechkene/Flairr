@@ -8,7 +8,7 @@
     align-items: center;
     justify-content: space-between;
     padding: 14px 14px;
-    background-color: #F5F5F0;
+    background-color: var(--field);
     border-radius: 15px;
     gap: 15px;
     margin-top: 10px;
@@ -31,7 +31,7 @@
 button {
     flex-shrink: 0;
     border: 1px solid #609966;
-    background-color: #609966;
+    background-color: var(--leaf-ink);
     color: white;
     padding: 8px 16px;
     border-radius: 10px;
@@ -49,7 +49,7 @@ button:hover {
 /* clicked state */
 button.clicked {
     background-color: white;
-    color: #609966;
+    color: var(--leaf-ink);
     border: 1px solid #609966;
 }
 

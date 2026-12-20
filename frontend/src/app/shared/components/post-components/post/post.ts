@@ -12,12 +12,13 @@ import { UserService } from '../../../../core/services/user.service'; // adjust 
 import { FriendsService } from '../../../../core/services/friends.service';
 import { PostDataLoader } from '../../../../core/services/post-data-loader.service';
 import { fetchCommentSubtrees } from '../../../utils/comment-counts';
+import { TimeAgoPipe } from '../../../pipes/time-ago.pipe';
 import { GalleriaModule } from 'primeng/galleria';
 
 @Component({
   selector: 'app-post',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatDialogModule, CommentTree, NgIf, GalleriaModule],
+  imports: [CommonModule, FormsModule, MatDialogModule, CommentTree, NgIf, GalleriaModule, TimeAgoPipe],
   templateUrl: './post.html',
   styleUrls: ['./post.css']
 })

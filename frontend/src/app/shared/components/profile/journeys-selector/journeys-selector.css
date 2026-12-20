@@ -6,7 +6,7 @@
 .container {
     background-color: #fff;
     padding: 26px 33px;
-    border-radius: 25px;
+    border-radius: var(--radius-panel);
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
 }
 
@@ -18,10 +18,13 @@ header {
 }
 
 header h3 {
-    font-family: 'Pacifico', cursive; 
-    letter-spacing: .7px;
-    font-weight: 500;
-    font-size: 1.5em;
+    font-family: var(--font-text);
+    font-stretch: var(--heading-stretch);
+    font-size: var(--title-panel);
+    font-weight: 700;
+    color: var(--forest);
+    letter-spacing: -0.005em;
+    line-height: 1.2;
     margin: 0;
 }
 
@@ -33,7 +36,7 @@ footer {
 
 #no-items-message {
     font-size: 1em;
-    color: #666666;
+    color: var(--muted);
     font-weight: 400;
     margin: 50px 0;
     text-align: center;
@@ -43,7 +46,7 @@ footer {
   font-size: .8em;
   padding: 5px;
   border: 2px solid rgb(200, 200, 200);
-  background-color: #F5F5F0;
+  background-color: var(--field);
   border-radius: 10px;
   cursor: pointer;
 }
@@ -64,12 +67,12 @@ footer {
 }
 
 .selected {
-    color: var(--third-color);
+    color: var(--leaf-ink);
 }
 
 #see-more {
     text-decoration: none;
-    color: #666666;
+    color: var(--muted);
     font-weight: 500;
     font-size: 0.9em;
     border-radius: 9999px;
@@ -80,6 +83,6 @@ footer {
 }
 
 #see-more:hover {
-    color: #000;
+    color: var(--ink);
     background-color: rgba(0, 0, 0, 0.1);
 }

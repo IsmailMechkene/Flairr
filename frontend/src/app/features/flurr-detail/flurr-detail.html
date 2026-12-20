@@ -1,7 +1,7 @@
 <div class="layout">
     <nav>
         <app-mini-profile-card></app-mini-profile-card>
-        <app-card-panel title="Shorcuts" noItemsMessage="You have no shortcuts yet." [items]="shortcuts"></app-card-panel>
+        <app-card-panel title="Spaces to explore" noItemsMessage="No new spaces to suggest right now." [items]="shortcuts"></app-card-panel>
     </nav>
     <main>
         <div class="flurr-detail-container">
@@ -30,8 +30,8 @@
         </div>
     </main>
     <aside>
-        <app-card-panel title="Notifications" noItemsMessage="You have no notification yet." [items]="this.notifications" link="notifications"></app-card-panel>
-        <app-card-panel title="Friends Suggestions" noItemsMessage="You have no friends suggestions." [items]="this.friendsSuggestions"></app-card-panel>
+        <app-card-panel title="Notifications" noItemsMessage="Nothing new. Likes, comments and follows show up here." [items]="this.notifications" link="notifications"></app-card-panel>
+        <app-card-panel title="People to follow" noItemsMessage="No one new to suggest right now." [items]="this.friendsSuggestions"></app-card-panel>
         <div id="credits">
             <a>About us</a>
             <span>·</span>

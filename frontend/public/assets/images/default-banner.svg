@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 480" preserveAspectRatio="xMidYMid slice">
+  <!-- Default cover: a rising path across a sage field, echoing the sign-in poster. -->
+  <rect width="1024" height="480" fill="#9DC08B"/>
+  <path d="M0 480 C 260 470 420 360 560 300 S 860 170 1024 120 L 1024 480 Z" fill="#609966" opacity="0.55"/>
+  <path d="M0 480 C 300 480 520 420 700 380 S 940 330 1024 320 L 1024 480 Z" fill="#40513B" opacity="0.35"/>
+  <path d="M-20 430 C 240 420 420 330 580 270 S 860 140 1044 90" fill="none" stroke="#EDF1D6" stroke-width="6" stroke-linecap="round" opacity="0.8"/>
+  <circle cx="860" cy="150" r="10" fill="#EDF1D6"/>
+  <circle cx="120" cy="96" r="70" fill="#EDF1D6" opacity="0.18"/>
+</svg>

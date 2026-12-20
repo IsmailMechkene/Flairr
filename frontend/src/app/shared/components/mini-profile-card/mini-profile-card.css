@@ -1,6 +1,6 @@
 .profile-card {
     background-color: white;
-    border-radius: 25px;
+    border-radius: var(--radius-panel);
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
     overflow: hidden;
     max-width: 400px;
@@ -50,7 +50,7 @@
 
 .handle {
     font-size: 0.85rem;
-    color: #666;
+    color: var(--muted);
     font-weight: bold;
     margin-bottom: 1.2rem;
 }
@@ -61,7 +61,7 @@
     align-items: center;
     justify-content: space-around;
     color: black;
-    background-color: #F5F5F0;
+    background-color: var(--field);
     height: 70px;
     border-radius: 15px;
 }
@@ -74,13 +74,13 @@
 
 .stat-label {
     font-size: 0.75rem;
-    color: #666666;
+    color: var(--muted);
     font-weight: bold;
 }
 
 .profile-btn {
     margin-top: 1rem;
-    background-color: var(--third-color);
+    background-color: var(--leaf-ink);
     width: 100%;
     height: 40px;
     color: white;

@@ -1,7 +1,7 @@
 <div class="layout">
     <nav>
         <app-mini-profile-card></app-mini-profile-card>
-        <app-card-panel title="Shorcuts" noItemsMessage="You have no shortcuts yet." [items]="shortcuts"></app-card-panel>
+        <app-card-panel title="Spaces to explore" noItemsMessage="No new spaces to suggest right now." [items]="shortcuts"></app-card-panel>
     </nav>
     <main>
         <app-flurr-creation-card></app-flurr-creation-card>
@@ -32,8 +32,8 @@
                 (postChanged)="onPostChanged()">
             </app-post>
             <div *ngIf="posts.length === 0" class="no-posts">
-                <p>No posts to show.</p>
-                <p>Follow some users to see their posts in your feed!</p>
+                <p class="empty-title">Your feed is empty</p>
+                <p>Follow people from "People to follow" and their posts will show up here.</p>
             </div>
         </ng-container>
 
@@ -42,8 +42,8 @@
         </ng-template>
     </main>
     <aside>
-        <app-card-panel title="Notifications" noItemsMessage="You have no notification yet." [items]="this.notifications" link="notifications"></app-card-panel>
-        <app-card-panel title="Friends Suggestions" noItemsMessage="You have no friends suggestions." [items]="this.friendsSuggestions"></app-card-panel>
+        <app-card-panel title="Notifications" noItemsMessage="Nothing new. Likes, comments and follows show up here." [items]="this.notifications" link="notifications"></app-card-panel>
+        <app-card-panel title="People to follow" noItemsMessage="No one new to suggest right now." [items]="this.friendsSuggestions"></app-card-panel>
         <div id="credits">
             <a>About us</a>
             <span>·</span>

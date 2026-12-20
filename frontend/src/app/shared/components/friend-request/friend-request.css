@@ -2,7 +2,7 @@
   width: 270px;
   height: 288px;
   background: #ffffff;
-  border-radius: 25px;
+  border-radius: var(--radius-panel);
   overflow: hidden;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
   transition: all 0.3s ease;
@@ -71,7 +71,7 @@
   margin: 0;
   font-size: 20px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: var(--ink);
   letter-spacing: -0.3px;
   white-space: nowrap;
   overflow: hidden;
@@ -102,13 +102,13 @@
 }
 
 .Accept {
-  background: #609966;
+  background: var(--leaf-ink);
   color: #ffffff;
   box-shadow: 0 2px 8px rgba(96, 153, 102, 0.3);
 }
 
 .Accept:hover {
-  background: #527d56;
+  background: var(--leaf-strong);
   box-shadow: 0 4px 12px rgba(96, 153, 102, 0.4);
   transform: translateY(-1px);
 }
@@ -120,13 +120,13 @@
 
 .Delete {
   background: #f5f5f5;
-  color: #666;
+  color: var(--muted);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
 }
 
 .Delete:hover {
   background: #e8e8e8;
-  color: #333;
+  color: var(--ink);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 

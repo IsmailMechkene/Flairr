@@ -75,7 +75,7 @@ nav, aside {
     min-width: 160px;
     background: #fff;
     border-radius: 8px;
-    box-shadow: 0 8px 24px rgba(11,66,130,0.12);
+    box-shadow: 0 8px 24px rgba(64, 81, 59, 0.14);
     padding: 6px 8px;
     display: flex;
     flex-direction: column;
@@ -103,14 +103,14 @@ nav, aside {
     border-radius: 6px;
     background: transparent;
     border: none;
-    color: #111;
+    color: var(--ink);
     text-decoration: none;
     font-size: 14px;
     cursor: pointer;
 }
 
 .sorting-posts-menu button:hover {
-    background: rgba(11,102,209,0.06);
+    background: var(--field);
 }
 
 #sort-selection span img.profile-open {
@@ -188,4 +188,22 @@ nav, aside {
   nav {
     display: none;
   }
+}
+/* Empty feed: says what's going on and what to do, in the feed column. */
+.no-posts {
+  width: 100%;
+  max-width: 600px;
+  padding: 28px 24px;
+  border: 1.5px dashed var(--sage);
+  border-radius: var(--radius-panel);
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.no-posts .empty-title {
+  font-stretch: var(--heading-stretch);
+  font-size: var(--title-panel);
+  font-weight: 700;
+  color: var(--forest);
+  margin-bottom: 4px;
 }

@@ -4,7 +4,7 @@
     width: 100vw;
     max-width: 600px;
     height: 70px;
-    border-radius: 25px;
+    border-radius: var(--radius-panel);
     padding: 5px 20px;
     box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
     background-color: #fff;
@@ -27,7 +27,7 @@
     border-radius:15px;
     border: none;
     outline:none;
-    background-color: #ECE6F0;
+    background-color: var(--field);
     font-family: "Inter", "Helvetica Neue", sans-serif;
     font-size:14px;
 }
@@ -38,8 +38,13 @@
 }
 
 .header-dialog {
-    font-size: 1.75rem;
-    font-family: 'Pacifico', cursive;
+    font-family: var(--font-text);
+    font-stretch: var(--heading-stretch);
+    font-size: var(--title-dialog);
+    font-weight: 700;
+    color: var(--forest);
+    letter-spacing: -0.01em;
+    line-height: 1.15;
     text-align: center;
 }
 
@@ -124,7 +129,7 @@
   display: flex;
   flex-direction: row;
   justify-content: space-evenly;
-  background-color: #F5F5F0;
+  background-color: var(--field);
   padding: 10px 0;
   border-radius: 15px;
 }
@@ -146,7 +151,7 @@
 }
 
 .icon:hover {
-  background-color: #E0E0D1;
+  background-color: var(--line);
   transform: scale(1.03);
 }
 
@@ -203,7 +208,7 @@
 
 /* Apply background and border adjustments deep inside Material components */
 ::ng-deep .flurr-select .mdc-text-field--outlined {
-  background-color: #f5f5f0 !important;
+  background-color: var(--field) !important;
   border-radius: 15px !important;
 }
 
@@ -223,7 +228,7 @@
 /* Text color and font */
 ::ng-deep .flurr-select .mat-mdc-select-value {
   font-size: 15px !important;
-  color: #333 !important;
+  color: var(--ink) !important;
 }
 
 /* Remove the bottom extra space */
@@ -233,15 +238,15 @@
 
 /* Style the opened dropdown panel background */
 ::ng-deep .mat-mdc-select-panel {
-  background-color: #f5f5f0 !important;
+  background-color: var(--field) !important;
   border-radius: 12px !important;
   padding: 4px 0 !important;
 }
 
 /* Each option’s base style */
 ::ng-deep .mat-mdc-option {
-  background-color: #f5f5f0 !important;
-  color: #333 !important;
+  background-color: var(--field) !important;
+  color: var(--ink) !important;
   font-size: 15px !important;
   min-height: 32px !important;
   display: flex;
@@ -251,14 +256,14 @@
 
 /* Hover state */
 ::ng-deep .mat-mdc-option:hover {
-  background-color: #E0E0D1 !important;
+  background-color: var(--line) !important;
 }
 
 /* Focused (keyboard focus) */
 ::ng-deep .mat-mdc-option.mdc-list-item--selected,
 ::ng-deep .mat-mdc-option.mdc-list-item--activated {
-  background-color: #E0E0D1 !important;
-  color: #000 !important;
+  background-color: var(--line) !important;
+  color: var(--ink) !important;
   font-weight: 500;
 }
 
@@ -304,7 +309,7 @@
 /* Label color when focused */
 ::ng-deep .flurr-textarea.mat-focused .mdc-floating-label,
 ::ng-deep .flurr-textarea .mat-mdc-floating-label.mdc-floating-label--float-above {
-  color: #609966 !important;
+  color: var(--leaf-ink) !important;
   font-weight: 500 !important;
 }
 
@@ -315,7 +320,7 @@
 
 /* Optional: keep label green if it has a value (after typing) */
 ::ng-deep .flurr-textarea.mat-form-field-should-float .mdc-floating-label {
-  color: #609966 !important;
+  color: var(--leaf-ink) !important;
 }
 
 .footer-dialog {
@@ -334,8 +339,8 @@
 }
 
 #flurrBtn {
-    background-color: #609966;
-    color: #F5F5F0;
+    background-color: var(--leaf-ink);
+    color: var(--field);
     transition: all 0.3s ease;
 }
 
@@ -347,23 +352,23 @@
 /* style when button is disabled */
 :host ::ng-deep #flurrBtn.mat-button-disabled,
 :host ::ng-deep #flurrBtn:disabled {
-  background-color: #d3d3d3 !important; /* light gray */
-  color: #888 !important;                /* darker gray text */
+  background-color: var(--line) !important; /* light gray */
+  color: var(--muted) !important;                /* darker gray text */
   cursor: not-allowed !important;
-  border-color: #d3d3d3 !important;
+  border-color: var(--line) !important;
   opacity: 1 !important;                 /* override Material dimming */
 }
 
 #createBtn {
     background-color: white;
-    color: #609966;
+    color: var(--leaf-ink);
     border: #609966 3px solid;
     transition: all 0.3s ease;
 }
 
 #createBtn:hover {
-    background-color: #609966;   
-    color: #F5F5F0;
+    background-color: var(--leaf-ink);   
+    color: var(--field);
     border: 0;
 }
 

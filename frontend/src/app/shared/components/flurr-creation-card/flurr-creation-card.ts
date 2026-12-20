@@ -6,6 +6,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { FlurrCreationCardDialog } from './flurr-creation-card-dialog';
 import { UserService } from '../../../core/services/user.service';
+import { RouterLink } from '@angular/router';
 
 
 @Component({
@@ -18,7 +19,8 @@ import { UserService } from '../../../core/services/user.service';
     MatInputModule,
     FormsModule,
     MatButtonModule,
-    MatDialogModule
+    MatDialogModule,
+    RouterLink
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

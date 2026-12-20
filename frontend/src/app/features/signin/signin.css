@@ -23,19 +23,22 @@
 }
 
 .sign-in-container h2 {
-  font-size: 2.5em;
-  font-family: 'Pacifico', cursive;
-  color: var(--third-color);
-  font-weight: 100;
+  font-family: var(--font-text);
+  font-stretch: var(--heading-stretch);
+  font-size: var(--title-page);
+  font-weight: 750;
+  color: var(--forest);
+  letter-spacing: -0.01em;
+  line-height: 1.1;
 }
 
 .green-link {
-  color: var(--third-color);
+  color: var(--leaf-ink);
   text-decoration: none;
 }
 
 .green-link:hover {
-  color: var(--fouth-color);
+  color: var(--fourth-color);
 }
 
 .input-form {
@@ -82,7 +85,7 @@
 }
 
 .footer-link:hover {
-  color: #000;
+  color: var(--ink);
 }
 
 form {
@@ -122,8 +125,9 @@ form {
   border: none;
   outline: none;
   font-size: 16px;
-  background: #eff3f9;
-  color: #000;
+  background: var(--field);
+  border: 1px solid var(--line);
+  color: var(--ink);
   backdrop-filter: blur(10px);
 }
 
@@ -157,7 +161,7 @@ form {
 
 #signin {
   border: none;
-  background: var(--third-color);
+  background: var(--leaf-ink);
   color: #fff;
   padding: 10px 30px;
   border-radius: 15px;
@@ -191,12 +195,12 @@ form {
 }
 
 .input-box.invalid input {
-  border: 2px solid #e53935;
+  border: 2px solid var(--danger);
   background: #fff5f5;
 }
 
 .error {
-  color: #e53935;
+  color: var(--danger);
   font-size: 13px;
   margin-top: -10px;
   margin-bottom: 10px;
@@ -224,7 +228,7 @@ form {
 
 .alternative .title span {
   padding: 0 10px;
-  color: #808080;
+  color: var(--muted);
 }
 
 .platforms {
@@ -262,4 +266,23 @@ form {
   justify-content: center;
   gap: 10px;
   margin-top: 10px;
+}
+.input-box input:focus {
+  border-color: var(--leaf);
+  background: var(--surface);
+}
+
+.footer .terms {
+  max-width: 34ch;
+  margin: 0 auto;
+  font-size: var(--text-small);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--muted);
+  text-align: center;
+}
+
+.footer .terms .footer-link {
+  color: var(--forest);
+  font-weight: 600;
 }

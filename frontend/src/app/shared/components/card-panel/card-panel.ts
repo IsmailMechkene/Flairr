@@ -13,7 +13,7 @@ import { RouterModule } from '@angular/router';
 export class CardPanel {
   title = input("Title");
   link = input('');
-  noItemsMessage = input("No Items to show.");
+  noItemsMessage = input("Nothing here yet.");
   items = input<Array<ItemPanelInfo>>([
     {id: '1', title: 'Mohamed Houcine', imageUrl: './assets/images/hama.png', withSubtitle: true, subtitle: 'liked your Flurr!', subtitleOnSameLevel: true, withIcon: true, iconUrl: 'assets/icons/panel/like.png', withButton: false},
     {id: '2', title: 'Mohamed Houcine', imageUrl: '/assets/images/hama.png', withSubtitle: true, subtitle: 'commented on your Flurr!', subtitleOnSameLevel: true, withIcon: true, iconUrl: 'assets/icons/panel/comment.png', withButton: false},

@@ -1,19 +1,17 @@
 <div class="flurr-creation-trigger-card">
-  <a href="/profile">
+  <a routerLink="/profile" aria-label="Your profile">
     <div class="user-info" id="avatar">
-      <img [src]="user()?.avatarImg" alt="User avatar" />
+      <img [src]="user()?.avatarImg || 'assets/icons/post/avatar-img.avif'" alt="" />
     </div>
   </a>
   
 
   <div class="flurr-container" role="search">
-    <input
+    <button
       id="flurr-post-creation-input"
-      type="text"
-      placeholder="What's on your mind?"
-      aria-label="Create a new Flurr"
-      readonly
+      type="button"
+      aria-haspopup="dialog"
       (click)="openFlurrCreationDialog()"
-    />
+    >What's on your mind?</button>
   </div>
 </div>

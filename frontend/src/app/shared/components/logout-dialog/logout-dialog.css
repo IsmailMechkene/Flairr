@@ -73,7 +73,7 @@
 h3 {
   font-size: 1.85em;
   font-weight: 700;
-  color: #1a1a1a;
+  color: var(--ink);
   margin-bottom: 12px;
   letter-spacing: -0.5px;
   text-align: center;
@@ -157,7 +157,7 @@ button:focus-visible {
 #no {
   border: 2px solid #e5e7eb;
   background-color: #ffffff;
-  color: #1a1a1a;
+  color: var(--ink);
   order: 1;
   font-weight: 600;
 }
@@ -170,7 +170,7 @@ button:focus-visible {
 }
 
 #no:active {
-  background-color: #f3f4f6;
+  background-color: var(--field);
   transform: translateY(0) scale(0.97);
 }
 

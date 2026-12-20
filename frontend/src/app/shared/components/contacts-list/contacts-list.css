@@ -21,10 +21,14 @@
   justify-content: space-between;
 }
 .sidebar-legend {
-  font-family: 'Pacifico', cursive;
-  font-size: 34px;
+  font-family: var(--font-text);
+  font-stretch: var(--heading-stretch);
+  font-size: var(--title-page);
+  font-weight: 750;
+  color: var(--forest);
+  letter-spacing: -0.01em;
+  line-height: 1.1;
   margin: 6px 0 12px 0;
-  color: #111111;
 }
 
 
@@ -107,7 +111,7 @@
   border-radius: 15px;
   border: 2px solid #609966;
   background: transparent;
-  color: #000000;
+  color: var(--ink);
   font-weight: 700;
   cursor: pointer;
   font-size: 14px;
@@ -115,7 +119,7 @@
   margin-bottom: 20px;
 }
 .sidebar-filter button.active {
-  background: #609966; /* green */
+  background: var(--leaf-ink); /* green */
   color: #ffffff;
   border-color: #609966;
 }
@@ -159,7 +163,7 @@
 
 /* unread bubble */
 .unread {
-  background: #609966;
+  background: var(--leaf-ink);
   color: white;
   border-radius: 999px;
   height: 28px;
@@ -186,7 +190,7 @@
   width: 8px;
 }
 .message-list::-webkit-scrollbar-thumb {
-  background: #609966;
+  background: var(--leaf-ink);
   border-radius: 8px;
 }
 

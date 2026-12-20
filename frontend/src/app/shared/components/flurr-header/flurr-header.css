@@ -33,7 +33,7 @@
   justify-content: center;
   font-size: 1.9rem;
   padding: 6px;
-  color: #000;
+  color: var(--ink);
   letter-spacing: 0.5px;
   width: 160px;
 }
@@ -118,7 +118,7 @@
 .search-loading {
   text-align: center;
   padding: 16px;
-  color: #999;
+  color: var(--muted);
   font-size: 14px;
 }
 
@@ -131,7 +131,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  color: #999;
+  color: var(--muted);
   padding: 8px 12px 6px 12px;
 }
 
@@ -164,7 +164,7 @@
 
 .search-item span {
   font-size: 14px;
-  color: #1a1a1a;
+  color: var(--ink);
   font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -173,7 +173,7 @@
 
 .search-empty {
   text-align: center;
-  color: #999;
+  color: var(--muted);
   padding: 20px 16px;
   font-size: 14px;
 }
@@ -198,13 +198,13 @@
   padding: 6px;
   transition: background 0.18s ease;
   user-select: none;
-  color: #000;
+  color: var(--ink);
   text-decoration: none;
   border: none;
 }
 
 .icon-item.active {
-  background-color: #ece6f0;
+  background-color: var(--field);
 }
 
 .icon-bubble {
@@ -224,6 +224,10 @@
 }
 
 .icon-label {
+  font-family: var(--font-text);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--forest);
   display: inline-block;
   white-space: nowrap;
   overflow: hidden;
@@ -231,10 +235,7 @@
   opacity: 0;
   transform: translateX(-6px);
   transition: max-width 0.28s ease, opacity 0.18s ease 0.06s, transform 0.18s ease 0.06s;
-  font-size: 21px;
   padding-right: 10px;
-  color: #111;
-  font-family: 'Pacifico', cursive;
 }
 
 .icon-item.active .icon-label {
@@ -328,7 +329,7 @@
   border: 2px solid #ffffff;
   display: inline-grid;
   place-items: center;
-  background: #609966;
+  background: var(--leaf-ink);
   color: #ffffff;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
   cursor: pointer;
@@ -345,7 +346,7 @@
 .avatar-toggle:hover,
 .avatar-toggle:focus {
   transform: translateY(-2px) scale(1.1);
-  background: #527d56;
+  background: var(--leaf-strong);
   outline: none;
   box-shadow: 0 4px 10px rgba(96, 153, 102, 0.3);
 }
@@ -395,7 +396,7 @@
   border-radius: 8px;
   background: transparent;
   border: none;
-  color: #1a1a1a;
+  color: var(--ink);
   text-decoration: none;
   font-size: 14px;
   font-weight: 500;
@@ -417,14 +418,14 @@
   top: 0;
   height: 100%;
   width: 3px;
-  background: #609966;
+  background: var(--leaf-ink);
   transform: translateX(-3px);
   transition: transform 0.2s ease;
 }
 
 .avatar-menu a:hover {
   background: linear-gradient(135deg, rgba(96, 153, 102, 0.08) 0%, rgba(96, 153, 102, 0.12) 100%);
-  color: #609966;
+  color: var(--leaf-ink);
   padding-left: 18px;
 }
 
@@ -640,11 +641,21 @@
   .site-header {
     height: 52px;
     padding: 8px 10px;
-    gap: 8px;
+    gap: 4px;
   }
 
   .logo {
-    font-size: 1.2rem;
+    font-size: 1.05rem;
+  }
+
+  /* Keep the wordmark whole; the nav gives up space instead. */
+  .left {
+    flex-shrink: 0;
+  }
+
+  .icon-item {
+    width: 40px;
+    min-width: 40px;
   }
 
   .search-wrap {
@@ -664,7 +675,7 @@
 
   .right a img {
     height: 28px;
-    margin-right: 4px;
+    margin-right: 0;
   }
 
   .avatar-wrap {

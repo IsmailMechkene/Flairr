@@ -7,7 +7,7 @@
     background-color: #fff;
     max-width: 400px;
     padding: 26px 33px;
-    border-radius: 25px;
+    border-radius: var(--radius-panel);
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
     display: flex;
     flex-direction: column;
@@ -21,10 +21,13 @@
 }
 
 .header h3 {
-    font-family: 'Pacifico', cursive;
-    letter-spacing: .7px;
-    font-weight: 500;
-    font-size: 2.5em;
+    font-family: var(--font-text);
+    font-stretch: var(--heading-stretch);
+    font-size: var(--title-panel);
+    font-weight: 700;
+    color: var(--forest);
+    letter-spacing: -0.005em;
+    line-height: 1.2;
     margin: 0;
 }
 
@@ -88,11 +91,11 @@
 }
 
 .spaces-types div:hover {
-    color: #609966;
+    color: var(--leaf-ink);
 }
 
 .spaces-types div.active {
-    color: #609966;
+    color: var(--leaf-ink);
     font-weight: 600;
 }
 
@@ -108,7 +111,7 @@
 }
 
 .icon-wrap.active {
-    background-color: #609966;
+    background-color: var(--leaf-ink);
     color: white;
 }
 
@@ -126,7 +129,7 @@
     justify-content: center;
     align-items: center;
     margin-top: 1rem;
-    background-color: var(--third-color);
+    background-color: var(--leaf-ink);
     width: 100%;
     height: 40px;
     color: white;
@@ -164,7 +167,7 @@
 
 #no-items-message {
     font-size: 1em;
-    color: #666666;
+    color: var(--muted);
     font-weight: 400;
     margin: 50px 0;
     text-align: center;
@@ -172,11 +175,11 @@
 
 .joined-spaces-header a {
     text-decoration: none;
-    color: #666666;
+    color: var(--muted);
     font-weight: 500;
     font-size: 0.9em;
 }
 
 .joined-spaces-header a:hover {
-    color: #000;
+    color: var(--ink);
 }

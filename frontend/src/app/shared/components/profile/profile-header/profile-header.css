@@ -2,7 +2,7 @@
     background-color: #fff;
     border-radius: 10px;
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
-    border-radius: 25px;
+    border-radius: var(--radius-panel);
 }
 
 #banner-image {
@@ -84,7 +84,7 @@ hr {
     border-radius: 10px;
     font-size: 1.1em;
 
-    background-color: var(--third-color);
+    background-color: var(--leaf-ink);
     border: none;
     color: white;
     cursor: pointer;
@@ -254,13 +254,13 @@ hr {
 
 /* Message Button */
 #message-button {
-  background: #609966;
+  background: var(--leaf-ink);
   color: white;
   border: none;
 }
 
 #message-button:hover:not(:disabled) {
-  background: #548659;
+  background: var(--leaf-strong);
   transform: translateY(-2px);
   box-shadow: 0 6px 16px rgba(102, 126, 234, 0.4);
 }
@@ -304,7 +304,7 @@ hr {
 /* Join Button (green) */
 /* =========================== */
 #join-button {
-  background: #609966; /* green */
+  background: var(--leaf-ink); /* green */
   color: white;
   border: none;
   display: flex;
@@ -322,7 +322,7 @@ hr {
 }
 
 #join-button:hover:not(:disabled) {
-  background: #548659;
+  background: var(--leaf-strong);
   transform: translateY(-2px);
   box-shadow: 0 6px 16px rgba(102, 126, 234, 0.4);
 }
@@ -334,7 +334,7 @@ hr {
 #join-button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
-  background-color: #ccc;
+  background-color: var(--line);
 }
 
 /* =========================== */
@@ -371,7 +371,7 @@ hr {
 #leave-button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
-  background-color: #ccc;
+  background-color: var(--line);
 }
 
 /* SVG styling for consistency */
@@ -412,7 +412,7 @@ hr {
 }
 
 #edit-profile-button {
-  background-color: var(--third-color);
+  background-color: var(--leaf-ink);
   width: 100px;
 }
 
@@ -427,12 +427,12 @@ hr {
 
 /* Message Button - matching the profile style */
 #message-button {
-  background-color:#609966;
+  background-color:var(--leaf-ink);
   min-width: 120px;
 }
 
 #message-button:hover:not(:disabled) {
-  background-color: #609966;
+  background-color: var(--leaf-ink);
 }
 
 #message-button:active:not(:disabled) {
@@ -442,7 +442,7 @@ hr {
 #message-button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
-  background-color: #ccc;
+  background-color: var(--line);
 }
 
 #message-button svg {

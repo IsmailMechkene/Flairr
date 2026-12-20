@@ -100,7 +100,7 @@ nav {
 }
 
 .mark-all-btn {
-    background-color: #609966;
+    background-color: var(--leaf-ink);
     color: white;
     border: none;
     border-radius: 20px;
@@ -124,7 +124,7 @@ nav {
     padding: 60px 20px;
     color: #65676b;
     background-color: #fff;
-    border-radius: 25px;
+    border-radius: var(--radius-panel);
     width: 660px;
     min-height: 200px;
 }
@@ -152,7 +152,7 @@ nav {
     padding: 80px 20px;
     text-align: center;
     background-color: #fff;
-    border-radius: 25px;
+    border-radius: var(--radius-panel);
     width: 660px;
     border: 1px solid rgba(0, 0, 0, 0.25);
 }

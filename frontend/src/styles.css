@@ -1,10 +1,55 @@
 @import "primeicons/primeicons.css";
 
+/* =====================================================================
+   Flairr design tokens
+   ---------------------------------------------------------------------
+   Color: one palette, from the original four greens.
+     paper  - app background          leaf   - actions, and only actions
+     sage   - quiet accents, borders  forest - headings, secondary text
+     ink    - body text (deep forest, not black)
+   Type: Pacifico is the logo, nowhere else. Everything else is Anek
+   Bangla; headings use its width axis (condensed) for hierarchy.
+   ===================================================================== */
 :root {
+  /* Original names, kept so existing component CSS keeps working */
   --primary-color: #EDF1D6;
   --secondary-color: #9DC08B;
   --third-color: #609966;
   --fourth-color: #40513B;
+
+  --paper: #EDF1D6;
+  --sage: #9DC08B;
+  --leaf: #609966;
+  --leaf-ink: #508055;      /* leaf for text and text-bearing fills: 4.6:1 with white */
+  --leaf-strong: #456F4A;   /* hover/pressed */
+  --forest: #40513B;
+  --ink: #1F2A1C;
+  --muted: #5E6B58;         /* secondary text, meets 4.5:1 on white and paper */
+  --surface: #FFFFFF;
+  --field: #F5F8EA;         /* input and composer fill */
+  --line: #DCE4C8;          /* hairlines and input borders */
+  --danger: #B3412E;
+
+  --font-text: "anek-bangla-variable", "Segoe UI", system-ui, sans-serif;
+  --font-logo: "Pacifico", cursive;
+
+  /* Type scale (rem). Headings are condensed via font-stretch. */
+  --title-page: 2rem;
+  --title-dialog: 1.5rem;
+  --title-panel: 1.25rem;
+  --text-body: 1rem;
+  --text-small: 0.875rem;
+  --heading-stretch: 78%;
+
+  /* Radius hierarchy: containers > items > controls */
+  --radius-panel: 18px;
+  --radius-item: 12px;
+  --radius-pill: 999px;
+
+  --focus-ring: 0 0 0 3px rgba(96, 153, 102, 0.45);
+
+  --brand-green: var(--leaf); /* legacy alias used by post styles */
+
   --flairr-header-height: 80px;
   --spacing-between-sections: 20px;
 }
@@ -16,9 +61,68 @@
 }
 
 body {
-  font-family: "anek-bangla-variable", sans-serif;
-  background-color: var(--primary-color);
+  font-family: var(--font-text);
+  color: var(--ink);
+  background-color: var(--paper);
   scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Form controls don't inherit fonts by default; without this, buttons and
+   inputs fall back to Arial next to Anek Bangla text. */
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* Visible keyboard focus everywhere, without rings on mouse clicks. */
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+a:focus-visible,
+button:focus-visible {
+  border-radius: var(--radius-item);
+}
+
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+::selection {
+  background: var(--sage);
+  color: var(--ink);
+}
+
+/* Shared heading roles (see the type scale above). */
+.title-page,
+.title-dialog,
+.title-panel {
+  font-family: var(--font-text);
+  font-stretch: var(--heading-stretch);
+  color: var(--forest);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+.title-page { font-size: var(--title-page); font-weight: 750; }
+.title-dialog { font-size: var(--title-dialog); font-weight: 700; }
+.title-panel { font-size: var(--title-panel); font-weight: 700; }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 ::-webkit-scrollbar {
@@ -26,7 +130,7 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: var(--third-color);
+  background-color: var(--leaf-ink);
   border-radius: 100vh;
 }
 
@@ -35,7 +139,7 @@ body {
 }
 
 .edit-profile-dialog .mat-mdc-dialog-surface {
-  border-radius: 25px !important;
+  border-radius: var(--radius-panel) !important;
   max-height: none !important;
   overflow: auto !important;
   padding: 0;
@@ -44,7 +148,7 @@ body {
 .edit-profile-dialog #main-container {
   width: 100%;
   height: 500px;
-  border-radius: 25px;
+  border-radius: var(--radius-panel);
   background: white;
   overflow: auto;
 }
@@ -67,7 +171,7 @@ body {
   background-color: #ffffff !important;
   color: #000 !important;
   font-family: "anek-bangla-variable", sans-serif, "Helvetica Neue", sans-serif;
-  border-radius: 25px !important;
+  border-radius: var(--radius-panel) !important;
 }
 
 /* Medium devices (tablets, etc.) */
@@ -94,12 +198,12 @@ body {
 
 hr {
     border: none;
-    border-top: 1px solid #000;
+    border-top: 1px solid var(--line);
 }
 
 
 .hashtag {
-  color: #609966;
+  color: var(--leaf-ink);
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
@@ -125,7 +229,7 @@ hr {
 }
 
 .close-btn:hover {
-  background-color: var(--third-color);
+  background-color: var(--leaf-ink);
   background-image: url('/assets/icons/general-icons/close-symbol-hover.png');
   color: #fff;
 }

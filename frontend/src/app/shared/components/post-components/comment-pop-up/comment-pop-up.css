@@ -1,8 +1,8 @@
 /* comment-popup.css - Fixed Close Button */
 
 .popup-container {
-  background: linear-gradient(135deg, #EBF4DD 0%, #f5f9ed 100%);
-  color: #3B4953;
+  background: linear-gradient(135deg, var(--field) 0%, #f5f9ed 100%);
+  color: var(--ink);
   border-radius: 20px;
   padding: 30px;
   width: 95%;
@@ -27,7 +27,7 @@
   margin-bottom: 25px;
   font-size: 24px;
   font-weight: 700;
-  color: #3B4953;
+  color: var(--ink);
   letter-spacing: 0.5px;
   position: relative;
   padding-bottom: 15px;
@@ -41,18 +41,18 @@
   transform: translateX(-50%);
   width: 60px;
   height: 3px;
-  background: linear-gradient(90deg, #90AB8B, #5A7863);
+  background: linear-gradient(90deg, var(--sage), var(--leaf-ink));
   border-radius: 2px;
 }
 
 .no-comments {
   text-align: center;
-  color: #5A7863;
+  color: var(--forest);
   margin: 40px 0;
   padding: 30px;
   background: rgba(144, 171, 139, 0.1);
   border-radius: 12px;
-  border: 2px dashed #90AB8B;
+  border: 2px dashed var(--sage);
   font-style: italic;
   font-size: 15px;
 }
@@ -68,8 +68,8 @@
   resize: vertical;
   min-height: 80px;
   background: #ffffff;
-  color: #3B4953;
-  border: 2px solid #90AB8B;
+  color: var(--ink);
+  border: 2px solid var(--sage);
   border-radius: 12px;
   padding: 12px 15px;
   font-size: 14px;
@@ -81,8 +81,8 @@
 
 .add-comment textarea:focus {
   outline: none;
-  border-color: #5A7863;
-  background: #EBF4DD;
+  border-color: var(--leaf);
+  background: var(--field);
   box-shadow: 0 0 0 3px rgba(90, 120, 99, 0.1);
 }
 
@@ -91,8 +91,8 @@
 }
 
 .add-comment button {
-  background: linear-gradient(135deg, #5A7863 0%, #90AB8B 100%);
-  color: #EBF4DD;
+  background: linear-gradient(135deg, var(--leaf-ink) 0%, var(--sage) 100%);
+  color: var(--paper);
   border: none;
   border-radius: 10px;
   padding: 10px 24px;
@@ -105,7 +105,7 @@
 }
 
 .add-comment button:hover {
-  background: linear-gradient(135deg, #3B4953 0%, #5A7863 100%);
+  background: linear-gradient(135deg, #3B4953 0%, var(--leaf-ink) 100%);
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(59, 73, 83, 0.4);
 }
@@ -117,7 +117,7 @@
 .close-btn {
   display: block;
   margin: 25px auto 0;
-  background: #90AB8B;
+  background: var(--sage);
   color: #ffffff;
   border: none;
   border-radius: 10px;
@@ -133,7 +133,7 @@
 }
 
 .close-btn:hover {
-  background: #5A7863;
+  background: var(--leaf-ink);
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(90, 120, 99, 0.4);
 }
@@ -153,11 +153,11 @@
 }
 
 .popup-container::-webkit-scrollbar-thumb {
-  background: #90AB8B;
+  background: var(--sage);
   border-radius: 10px;
 }
 
 .popup-container::-webkit-scrollbar-thumb:hover {
-  background: #5A7863;
+  background: var(--leaf-ink);
 }
 

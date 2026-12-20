@@ -38,7 +38,7 @@ export class FriendRequest {
 
     onBannerError(event: Event) {
         (event.target as HTMLImageElement).src =
-            'assets/images/default-banner-image.png';
+            'assets/images/default-banner.svg';
     }
 
     onMessage(event: Event) {

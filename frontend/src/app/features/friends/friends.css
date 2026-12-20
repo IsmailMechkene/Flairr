@@ -46,12 +46,14 @@ main {
 }
 
 .request-container > span {
-  font-family: 'Pacifico', cursive;
-  font-size: 36px;
-  font-weight: 400;
+  font-family: var(--font-text);
+  font-stretch: var(--heading-stretch);
+  font-size: var(--title-page);
+  font-weight: 750;
+  color: var(--forest);
+  letter-spacing: -0.01em;
+  line-height: 1.1;
   margin-bottom: 32px;
-  color: #1a1a1a;
-  line-height: 1.2;
 }
 
 .request-row {
@@ -72,7 +74,7 @@ main {
   grid-column: 1 / -1;
   text-align: center;
   padding: 60px 20px;
-  color: #999;
+  color: var(--muted);
   font-size: 16px;
 }
 

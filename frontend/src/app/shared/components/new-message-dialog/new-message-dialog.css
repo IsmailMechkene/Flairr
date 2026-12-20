@@ -57,20 +57,20 @@
   justify-content: space-between;
   align-items: center;
   padding: 24px 24px 20px;
-  border-bottom: 1px solid #e5e5e5;
+  border-bottom: 1px solid var(--line);
 }
 
 .dialog-header h2 {
   margin: 0;
   font-size: 22px;
   font-weight: 700;
-  color: #1a1a1a;
+  color: var(--ink);
 }
 
 .close-btn {
   background: none;
   border: none;
-  color: #666;
+  color: var(--muted);
   cursor: pointer;
   padding: 8px;
   display: flex;
@@ -83,7 +83,7 @@
 
 .close-btn:hover {
   background: #f5f5f5;
-  color: #1a1a1a;
+  color: var(--ink);
 }
 
 .close-btn:active {
@@ -112,14 +112,14 @@
 .search-icon {
   position: absolute;
   left: 16px;
-  color: #999;
+  color: var(--muted);
   pointer-events: none;
 }
 
 .search-input {
   width: 100%;
   padding: 14px 16px 14px 48px;
-  border: 2px solid #e5e5e5;
+  border: 2px solid var(--line);
   border-radius: 12px;
   font-size: 15px;
   font-family: inherit;
@@ -135,7 +135,7 @@
 }
 
 .search-input::placeholder {
-  color: #999;
+  color: var(--muted);
 }
 
 /* Results Section */
@@ -150,13 +150,13 @@
   align-items: center;
   justify-content: center;
   padding: 60px 20px;
-  color: #666;
+  color: var(--muted);
 }
 
 .spinner {
   width: 40px;
   height: 40px;
-  border: 3px solid #e5e5e5;
+  border: 3px solid var(--line);
   border-top-color: #609966;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
@@ -172,7 +172,7 @@
 .loading-state p {
   margin: 0;
   font-size: 15px;
-  color: #666;
+  color: var(--muted);
 }
 
 /* Results List */
@@ -195,7 +195,7 @@
 
 .user-result:hover {
   background: #f8f9fa;
-  border-color: #e5e5e5;
+  border-color: var(--line);
 }
 
 .user-result:active {
@@ -214,7 +214,7 @@
   border-radius: 50%;
   object-fit: cover;
   flex-shrink: 0;
-  border: 2px solid #e5e5e5;
+  border: 2px solid var(--line);
 }
 
 .user-info {
@@ -226,7 +226,7 @@
   margin: 0 0 4px 0;
   font-size: 16px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -235,7 +235,7 @@
 .user-email {
   margin: 0;
   font-size: 14px;
-  color: #666;
+  color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -248,7 +248,7 @@
 }
 
 .user-result:hover .arrow-icon {
-  color: #609966;
+  color: var(--leaf-ink);
   transform: translateX(4px);
 }
 
@@ -270,16 +270,16 @@
 .empty-state p {
   margin: 0 0 8px 0;
   font-size: 15px;
-  color: #666;
+  color: var(--muted);
 }
 
 .empty-state strong {
-  color: #1a1a1a;
+  color: var(--ink);
 }
 
 .hint {
   font-size: 13px;
-  color: #999;
+  color: var(--muted);
 }
 
 /* Initial State */
@@ -301,13 +301,13 @@
   margin: 0 0 8px 0;
   font-size: 18px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: var(--ink);
 }
 
 .initial-state p {
   margin: 0;
   font-size: 15px;
-  color: #666;
+  color: var(--muted);
   max-width: 300px;
 }
 

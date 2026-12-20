@@ -1,5 +1,3 @@
-<link rel="stylesheet" href="https://use.typekit.net/tjl8ldc.css">
-
 <article class="post-card" [attr.data-id]="post?.id">
   <header class="post-header">
     <div class="author">
@@ -7,37 +5,37 @@
 
       <div class="meta">
         <div class="name-row">
-          <span class="name">{{ post?.author?.name }}</span><span *ngIf="show == 0"> - </span>
-          <div  *ngIf="show == 0">
-          <button class="follow" *ngIf="(post?.author?.followStatus ?? 'none') === 'none'" (click)="onFollow()">Follow</button>
-          <button class="following" *ngIf="post?.author?.followStatus === 'pending'" (click)="onUnfollow()">Pending</button>
-          <button class="following" *ngIf="post?.author?.followStatus === 'accepted'" (click)="onUnfollow()">Following</button>
-          </div>
+          <span class="name">{{ post?.author?.name }}</span>
+          <ng-container *ngIf="show == 0">
+            <button type="button" class="follow" *ngIf="(post?.author?.followStatus ?? 'none') === 'none'" (click)="onFollow()">Follow</button>
+            <button type="button" class="following" *ngIf="post?.author?.followStatus === 'pending'" (click)="onUnfollow()" title="Cancel follow request">Requested</button>
+            <button type="button" class="following" *ngIf="post?.author?.followStatus === 'accepted'" (click)="onUnfollow()" title="Unfollow">Following</button>
+          </ng-container>
         </div>
 
         <div class="sub">
-          <span class="time">{{ post?.createdAt | date:'short' }}</span>
-          <span class="globe"><img src="assets/icons/post/globe.png" alt="globe" class="globe-img"></span>
+          <time class="time" [attr.datetime]="post?.createdAt | date:'yyyy-MM-ddTHH:mm'" [title]="post?.createdAt | date:'medium'">{{ post?.createdAt | timeAgo }}</time>
+          <span class="globe" title="Public"><img src="assets/icons/post/globe.png" alt="Public" class="globe-img"></span>
         </div>
       </div>
     </div>
 
     <div class="menu-wrapper" (click)="$event.stopPropagation()">
-      <img src="assets/icons/post/menu.png"
-           alt="menu"
-           class="menu-icon-trigger"
-           (click)="toggleMenu($event)">
+      <button type="button" class="menu-trigger" aria-label="Post options" aria-haspopup="menu"
+              [attr.aria-expanded]="showMenu" (click)="toggleMenu($event)">
+        <img src="assets/icons/post/menu.png" alt="" class="menu-icon-trigger">
+      </button>
 
       <div class="menu-container" *ngIf="showMenu" (click)="$event.stopPropagation()">
         <ul class="menu-list" role="menu" aria-label="Post actions">
-          <li class="menu-item" (click)="hidePost()">
+          <li class="menu-item" role="menuitem" tabindex="0" (click)="hidePost()" (keydown.enter)="hidePost()">
             <img src="assets/icons/post/hide-icon.png" alt="" class="menu-icon"> Hide post
           </li>
-          <li class="menu-item" (click)="blockUser()">
+          <li class="menu-item" role="menuitem" tabindex="0" (click)="blockUser()" (keydown.enter)="blockUser()">
             <img src="assets/icons/post/block-icon.png" alt="" class="menu-icon"> Block user
           </li>
-          <li class="menu-item" (click)="reportPost()">
-            <img src="assets/icons/post/report-icon.png" alt="" class="menu-icon"> Signal (report) post
+          <li class="menu-item" role="menuitem" tabindex="0" (click)="reportPost()" (keydown.enter)="reportPost()">
+            <img src="assets/icons/post/report-icon.png" alt="" class="menu-icon"> Report post
           </li>
         </ul>
       </div>
