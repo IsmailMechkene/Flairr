@@ -143,8 +143,11 @@ export class AuthService {
         email: signupData.email,
         password: signupData.password,
         options: {
+          // Read by the handle_new_user trigger (002_rls.sql) to create the profile row.
           data: {
-            full_name: signupData.full_name
+            full_name: signupData.full_name,
+            country: signupData.country,
+            birthdate: signupData.birthdate
           },
           emailRedirectTo: `${window.location.origin}/auth/callback`
         }
@@ -160,6 +163,13 @@ export class AuthService {
       }
 
       console.log('✅ Auth user created:', authData.user.id);
+
+      // No session means email confirmation is pending. Under RLS we cannot read or
+      // write the profile yet; the handle_new_user trigger has already created it.
+      if (!authData.session) {
+        this.user.set(authData.user);
+        return { data: authData, error: null };
+      }
 
       // ÉTAPE 3: Attendre que le trigger s'exécute (si configuré)
       await this.wait(300);
