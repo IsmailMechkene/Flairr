@@ -116,10 +116,9 @@ export class Home implements OnInit {
 
     const { data: flurrsData, error } = await supabase
       .from('flurrs')
-      .select(`
-        flurr_id, type, content, date_publish, created_at, poster_id,
-        poster:poster_id(user_id, full_name, avatar_img, email)
-      `)
+      // '*' rather than a column list: includes visibility once the 005
+      // migration has run, and still works before it.
+      .select('*, poster:poster_id(user_id, full_name, avatar_img, email)')
       .in('poster_id', authorIds)
       .order('created_at', { ascending: false })
       .limit(100);

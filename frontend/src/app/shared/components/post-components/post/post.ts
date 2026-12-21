@@ -19,6 +19,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ComposerDialog, ComposerData, ComposerResult } from '../../composer-dialog/composer-dialog';
 import { ShareDialog, ShareDialogData } from '../../share-dialog/share-dialog';
 import { flairrDialog } from '../../../ui/dialog-config';
+import { SavedPostsService } from '../../../../core/services/saved-posts.service';
+import { Visibility, visibilityOption } from '../../../utils/visibility';
 
 import { CommentPopUp, CommentDialogResult } from '../comment-pop-up/comment-pop-up';
 import { CommentTree } from '../comment-tree/comment-tree';
@@ -61,6 +63,7 @@ export class Post implements OnInit {
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private destroyRef = inject(DestroyRef);
+  private savedPosts = inject(SavedPostsService);
 
   responsiveOptions = [
     { breakpoint: '1024px', numVisible: 5 },
@@ -87,6 +90,7 @@ export class Post implements OnInit {
   newComment = '';
   sendingComment = false;
   followBusy = false;
+  saveBusy = false;
 
   /* ---------- derived ---------- */
 
@@ -116,6 +120,10 @@ export class Post implements OnInit {
     return a?.followStatus ?? (a?.isFollowed ? 'accepted' : 'none');
   }
 
+  get audience() {
+    return visibilityOption(this.post?.visibility ?? (this.post as any)?.visibility);
+  }
+
   get mediaCount(): number {
     return this.post?.media?.length ?? 0;
   }
@@ -140,13 +148,19 @@ export class Post implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(id => id === this.flurrId && (this.isDeleted = true));
     this.feedEvents.flurrUpdated.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(u => {
-      if (u.id === this.flurrId && this.post) this.post.content = u.content;
+      if (u.id !== this.flurrId || !this.post) return;
+      this.post.content = u.content;
+      if (u.visibility) this.post.visibility = u.visibility;
+    });
+    this.savedPosts.changed.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(c => {
+      if (c.flurrId === this.flurrId && this.post) this.post.saved = c.saved;
     });
 
     const tasks: Promise<void>[] = [this.ensureAuthorLoaded(), this.loadPostMedia()];
     if (this.show === 0) tasks.push(this.refreshFollowState());
     if ((this.post as any)?.userHasLiked === undefined) tasks.push(this.refreshLikeState());
     if (this.post?.reactions?.['like'] === undefined) tasks.push(this.loadLikeCount());
+    if (this.post && this.post.saved === undefined) tasks.push(this.refreshSavedState());
     if (this.expandComments) tasks.push(this.loadThread());
 
     await Promise.all(tasks);
@@ -265,6 +279,40 @@ export class Post implements OnInit {
       console.error('thread load error', err);
     } finally {
       this.threadLoading = false;
+    }
+  }
+
+  private async refreshSavedState(): Promise<void> {
+    const uid = await this.getCurrentUid();
+    if (!this.post || !uid) return;
+    this.post.saved = await this.savedPosts.isSaved(uid, this.flurrId);
+  }
+
+  /* ---------- saved ---------- */
+
+  async toggleSave() {
+    if (!this.post || this.saveBusy) return;
+    this.showMenu = false;
+    const uid = await this.getCurrentUid();
+    if (!uid) return;
+
+    const wasSaved = !!this.post.saved;
+    this.post.saved = !wasSaved;
+    this.saveBusy = true;
+    try {
+      if (wasSaved) {
+        await this.savedPosts.unsave(uid, this.flurrId);
+        this.toast.info('Removed from Saved.', { label: 'Undo', run: () => this.toggleSave() });
+      } else {
+        await this.savedPosts.save(uid, this.flurrId);
+        this.toast.success('Saved. Find it in your Saved posts.', { label: 'View', run: () => this.router.navigate(['/saved']) });
+      }
+    } catch (err) {
+      console.error('save error', err);
+      this.post.saved = wasSaved;
+      this.toast.error(this.savedPosts.available() ? 'That didn’t work. Try again.' : 'Saving isn’t set up yet: the database migration hasn’t run.');
+    } finally {
+      this.saveBusy = false;
     }
   }
 
@@ -502,12 +550,15 @@ export class Post implements OnInit {
       .open<ComposerDialog, ComposerData, ComposerResult>(
         ComposerDialog,
         flairrDialog<ComposerData>(600, {
-          edit: { id: this.flurrId, content: p.content ?? '', journeyId: p.journeyId ?? p.journey_id, type: p.type }
+          edit: { id: this.flurrId, content: p.content ?? '', journeyId: p.journeyId ?? p.journey_id, type: p.type, visibility: p.visibility as Visibility | undefined }
         })
       )
       .afterClosed()
       .subscribe(res => {
-        if (res && this.post) this.post.content = res.content;
+        if (res && this.post) {
+          this.post.content = res.content;
+          this.post.visibility = res.visibility;
+        }
       });
   }
 

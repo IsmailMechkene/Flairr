@@ -6,6 +6,11 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
  * Copyright (c) Lucide Icons and Contributors. Taken from lucide-static 1.94.0;
  * keys are Flairr's names, each line notes the Lucide icon it comes from.
  */
+/**
+ * Icon paths from Lucide (https://lucide.dev), ISC License,
+ * Copyright (c) Lucide Icons and Contributors. Taken from lucide-static 1.94.0;
+ * keys are Flairr's names, each line notes the Lucide icon it comes from.
+ */
 const ICONS: Record<string, string> = {
   'home': '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', // lucide: house
   'compass': '<circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/>', // lucide: compass
@@ -65,8 +70,14 @@ const ICONS: Record<string, string> = {
   'crown': '<path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/>', // lucide: crown
   'cookie': '<path d="M11 17h.01"/><path d="M11.496 2c.324-.016.558.292.529.615a4 4 0 0 0 4.235 4.368.713.713 0 0 1 .758.757 4 4 0 0 0 4.366 4.237c.323-.03.63.204.614.527a10 10 0 0 1-2.915 6.566A1 1 0 1 1 4.93 4.918 10 10 0 0 1 11.496 2"/><path d="M12 12h.01"/><path d="M16 16h.01"/><path d="M16 3h.01"/><path d="M21 4h.01"/><path d="M21 8h.01"/><path d="M7 14h.01"/><path d="M9 8h.01"/>', // lucide: cookie
   'hash': '<line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/>', // lucide: hash
+  'bookmark': '<path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z"/>', // lucide: bookmark
+  'bookmark-check': '<path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z"/><path d="m9 10 2 2 4-4"/>', // lucide: bookmark-check
 };
 
+/**
+ * Stroke icons (24x24 grid, round caps) drawn in currentColor, so they follow
+ * the text color of whatever they sit in.
+ */
 /**
  * Stroke icons (24x24 grid, round caps) drawn in currentColor, so they follow
  * the text color of whatever they sit in.

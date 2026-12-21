@@ -183,7 +183,59 @@ SELECT t('storage: own avatar upload', :A,
 SELECT t('storage: cannot overwrite/plant others avatar', :B,
   $q$insert into storage.objects(bucket_id,name) values ('profile-images','avatars/aaaaaaaa-0000-0000-0000-000000000001-avatar-2.png') returning 'ok'$q$, 'ERR');
 
--- 10. Legacy table locked
+-- 10. Post privacy (005) and saved posts
+-- Setup as the test runner (bypasses RLS): A posts for followers and privately;
+-- B follows A, C does not.
+INSERT INTO flurrs(flurr_id, type, content, poster_id, visibility) VALUES
+  ('f0000000-0000-0000-0000-0000000000f0', 'flurr', 'Followers only', 'aaaaaaaa-0000-0000-0000-000000000001', 'followers'),
+  ('f0000000-0000-0000-0000-0000000000f1', 'flurr', 'Just me',        'aaaaaaaa-0000-0000-0000-000000000001', 'private');
+INSERT INTO flurr_files(flurr_id, link_url) VALUES ('f0000000-0000-0000-0000-0000000000f0', 'followers-pic');
+INSERT INTO request_follow(requester_id, requested_id, status) VALUES
+  ('bbbbbbbb-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000001', 'accepted');
+
+SELECT t('privacy: existing posts default to public', :C,
+  $q$select visibility from flurrs where flurr_id='f0000000-0000-0000-0000-00000000000a'$q$, 'public');
+SELECT t('privacy: follower sees followers-only post', :B,
+  $q$select count(*)::text from flurrs where flurr_id='f0000000-0000-0000-0000-0000000000f0'$q$, '1');
+SELECT t('privacy: non-follower cannot see followers-only post', :C,
+  $q$select count(*)::text from flurrs where flurr_id='f0000000-0000-0000-0000-0000000000f0'$q$, '0');
+SELECT t('privacy: follower cannot see private post', :B,
+  $q$select count(*)::text from flurrs where flurr_id='f0000000-0000-0000-0000-0000000000f1'$q$, '0');
+SELECT t('privacy: author sees own private post', :A,
+  $q$select count(*)::text from flurrs where flurr_id='f0000000-0000-0000-0000-0000000000f1'$q$, '1');
+SELECT t('privacy: media hidden with the post', :C,
+  $q$select count(*)::text from flurr_files where flurr_id='f0000000-0000-0000-0000-0000000000f0'$q$, '0');
+SELECT t('privacy: media visible to follower', :B,
+  $q$select count(*)::text from flurr_files where flurr_id='f0000000-0000-0000-0000-0000000000f0'$q$, '1');
+SELECT t('privacy: cannot like a post you cannot see', :C,
+  $q$insert into flurr_action(user_id,flurr_id,is_liked) values ('cccccccc-0000-0000-0000-000000000003','f0000000-0000-0000-0000-0000000000f0',true) returning 'ok'$q$, 'ERR');
+SELECT t('privacy: follower can like followers-only post', :B,
+  $q$insert into flurr_action(user_id,flurr_id,is_liked) values ('bbbbbbbb-0000-0000-0000-000000000002','f0000000-0000-0000-0000-0000000000f0',true) returning 'ok'$q$, 'ok');
+SELECT t('privacy: likes on hidden post are hidden', :C,
+  $q$select count(*)::text from flurr_action where flurr_id='f0000000-0000-0000-0000-0000000000f0'$q$, '0');
+SELECT t('privacy: author can make a post private', :A,
+  $q$with x as (update flurrs set visibility='private' where flurr_id='f0000000-0000-0000-0000-0000000000f0' returning 1) select count(*)::text from x$q$, '1');
+SELECT t('privacy: follower loses access once private', :B,
+  $q$select count(*)::text from flurrs where flurr_id='f0000000-0000-0000-0000-0000000000f0'$q$, '0');
+SELECT t('privacy: unknown visibility rejected', :A,
+  $q$insert into flurrs(type,content,poster_id,visibility) values ('flurr','x','aaaaaaaa-0000-0000-0000-000000000001','secret') returning 'ok'$q$, 'ERR');
+SELECT t('privacy: space posts cannot be private', :A,
+  $q$insert into flurrs(type,content,poster_id,space_id,visibility) values ('space','x','aaaaaaaa-0000-0000-0000-000000000001','e0000000-0000-0000-0000-00000000000a','private') returning 'ok'$q$, 'ERR');
+
+SELECT t('saved: save a visible post', :B,
+  $q$insert into saved_flurrs(user_id,flurr_id) values ('bbbbbbbb-0000-0000-0000-000000000002','f0000000-0000-0000-0000-00000000000a') returning 'ok'$q$, 'ok');
+SELECT t('saved: cannot save a post you cannot see', :B,
+  $q$insert into saved_flurrs(user_id,flurr_id) values ('bbbbbbbb-0000-0000-0000-000000000002','f0000000-0000-0000-0000-0000000000f1') returning 'ok'$q$, 'ERR');
+SELECT t('saved: cannot save for someone else', :C,
+  $q$insert into saved_flurrs(user_id,flurr_id) values ('bbbbbbbb-0000-0000-0000-000000000002','f0000000-0000-0000-0000-00000000000a') returning 'ok'$q$, 'ERR');
+SELECT t('saved: owner sees own saves', :B, 'select count(*)::text from saved_flurrs', '1');
+SELECT t('saved: others cannot see them', :C, 'select count(*)::text from saved_flurrs', '0');
+SELECT t('saved: others cannot remove them', :A,
+  $q$with x as (delete from saved_flurrs returning 1) select count(*)::text from x$q$, '0');
+SELECT t('saved: owner unsaves', :B,
+  $q$with x as (delete from saved_flurrs returning 1) select count(*)::text from x$q$, '1');
+
+-- 11. Legacy table locked
 SELECT t('texte_msg: no access at all', :A, 'select count(*)::text from texte_msg', '0');
 
 \pset tuples_only off

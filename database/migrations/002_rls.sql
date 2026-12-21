@@ -8,8 +8,8 @@
 -- Safe to re-run: it drops every existing policy on the listed tables first,
 -- so the policies below become the complete, canonical set.
 --
--- Model: logged-in users can read public social data (profiles, posts,
--- comments, likes, spaces, accepted follows). Private data (messages,
+-- Model: logged-in users can read public social data (profiles, posts the
+-- author allows them to see, comments, likes, spaces, accepted follows). Private data (messages,
 -- notifications, pending follow requests, read markers) is visible only to
 -- the people involved. Every write is limited to rows the user owns.
 -- Logged-out visitors (role anon) get nothing.
@@ -32,7 +32,7 @@ BEGIN
         'users', 'journeys', 'spaces', 'join_spaces', 'flurrs', 'flurr_files',
         'comments', 'flurr_action', 'likes', 'comment_actions', 'request_follow',
         'conversations', 'participants', 'messages', 'texte_msg',
-        'conversation_reads', 'notifications'
+        'conversation_reads', 'notifications', 'saved_flurrs'
       )
   LOOP
     EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', pol.policyname, pol.tablename);
@@ -58,6 +58,7 @@ ALTER TABLE public.participants       ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.messages           ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.texte_msg          ENABLE ROW LEVEL SECURITY;  -- legacy, unused: no policies = no access
 ALTER TABLE public.conversation_reads ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.saved_flurrs       ENABLE ROW LEVEL SECURITY;  -- 005_post_privacy_and_saved.sql
 ALTER TABLE public.notifications      ENABLE ROW LEVEL SECURITY;
 
 -- -----------------------------------------------------------------------------
@@ -166,14 +167,30 @@ CREATE POLICY join_spaces_delete_self ON public.join_spaces
 -- -----------------------------------------------------------------------------
 -- 5. Posts (flurrs), media, comments, likes
 -- -----------------------------------------------------------------------------
+-- Who sees a post depends on flurrs.visibility (005_post_privacy_and_saved.sql):
+--   public: everyone signed in; followers: the author's accepted followers;
+--   private: the author only. The author always sees their own posts
+--   (flurrs_write_own below also grants SELECT on them).
 CREATE POLICY flurrs_select ON public.flurrs
-  FOR SELECT TO authenticated USING (true);
+  FOR SELECT TO authenticated
+  USING (
+    visibility = 'public'
+    OR poster_id = auth.uid()
+    OR (visibility = 'followers'
+        AND EXISTS (SELECT 1 FROM public.request_follow rf
+                    WHERE rf.requester_id = auth.uid()
+                      AND rf.requested_id = flurrs.poster_id
+                      AND rf.status = 'accepted'))
+  );
 CREATE POLICY flurrs_write_own ON public.flurrs
   FOR ALL TO authenticated
   USING (poster_id = auth.uid()) WITH CHECK (poster_id = auth.uid());
 
+-- Media, likes and comment links are visible exactly when their post is: the
+-- subquery on flurrs is itself filtered by flurrs_select.
 CREATE POLICY flurr_files_select ON public.flurr_files
-  FOR SELECT TO authenticated USING (true);
+  FOR SELECT TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.flurrs f WHERE f.flurr_id = flurr_files.flurr_id));
 CREATE POLICY flurr_files_write_own ON public.flurr_files
   FOR ALL TO authenticated
   USING (EXISTS (SELECT 1 FROM public.flurrs f
@@ -189,10 +206,24 @@ CREATE POLICY comments_write_own ON public.comments
 
 -- flurr_action holds both likes and the comment -> flurr link rows.
 CREATE POLICY flurr_action_select ON public.flurr_action
-  FOR SELECT TO authenticated USING (true);
+  FOR SELECT TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.flurrs f WHERE f.flurr_id = flurr_action.flurr_id));
+-- Like or comment only on posts you can see.
 CREATE POLICY flurr_action_write_own ON public.flurr_action
   FOR ALL TO authenticated
-  USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
+  USING (user_id = auth.uid())
+  WITH CHECK (user_id = auth.uid()
+              AND EXISTS (SELECT 1 FROM public.flurrs f WHERE f.flurr_id = flurr_action.flurr_id));
+
+-- Saved posts (005): private to their owner; only posts you can see.
+CREATE POLICY saved_flurrs_select_own ON public.saved_flurrs
+  FOR SELECT TO authenticated USING (user_id = auth.uid());
+CREATE POLICY saved_flurrs_insert_own ON public.saved_flurrs
+  FOR INSERT TO authenticated
+  WITH CHECK (user_id = auth.uid()
+              AND EXISTS (SELECT 1 FROM public.flurrs f WHERE f.flurr_id = saved_flurrs.flurr_id));
+CREATE POLICY saved_flurrs_delete_own ON public.saved_flurrs
+  FOR DELETE TO authenticated USING (user_id = auth.uid());
 
 -- likes / comment_actions are not used by the frontend yet; same rules.
 CREATE POLICY likes_select ON public.likes

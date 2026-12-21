@@ -233,10 +233,8 @@ export class Explore implements OnInit {
   }
 }
 
-const POST_FIELDS = `
-  flurr_id, type, content, date_publish, created_at, poster_id,
-  poster:poster_id(user_id, full_name, avatar_img, email)
-`;
+// '*' so visibility comes along once the 005 migration has run.
+const POST_FIELDS = '*, poster:poster_id(user_id, full_name, avatar_img, email)';
 
 function escapeRegex(s: string) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

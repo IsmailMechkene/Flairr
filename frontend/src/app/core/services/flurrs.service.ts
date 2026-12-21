@@ -102,7 +102,11 @@ export class FlurrsService {
 
 
 
-    async insertFlurr(type: string, content: string, journeyID?: string, spaceID?: string) {
+    /**
+     * visibility is only sent when it isn't 'public' (the column default), so
+     * public posting keeps working before 005_post_privacy_and_saved.sql runs.
+     */
+    async insertFlurr(type: string, content: string, journeyID?: string, spaceID?: string, visibility: string = 'public') {
         // get the logged in user
         const { data: { user }, error: userError } = await this.supabase.auth.getUser();
 
@@ -116,7 +120,8 @@ export class FlurrsService {
             content,
             journey_id: type === 'flurr' ? journeyID : null,
             space_id: type === 'space' ? spaceID : null,
-            poster_id: user.id
+            poster_id: user.id,
+            ...(type === 'flurr' && visibility !== 'public' ? { visibility } : {})
         }])
         .select()
         .single();

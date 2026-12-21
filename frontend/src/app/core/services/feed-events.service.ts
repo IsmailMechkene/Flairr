@@ -13,7 +13,7 @@ export class FeedEventsService {
   /** A flurr was deleted. */
   readonly flurrDeleted = new Subject<string>();
   /** A flurr's text or journey was edited. */
-  readonly flurrUpdated = new Subject<{ id: string; content: string; journeyId: string | null }>();
+  readonly flurrUpdated = new Subject<{ id: string; content: string; journeyId: string | null; visibility?: string }>();
   /** Journeys were created, renamed or deleted. */
   readonly journeysChanged = new Subject<void>();
   /** A profile or space was edited (name, bio, images). */

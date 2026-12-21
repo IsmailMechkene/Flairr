@@ -77,7 +77,13 @@ export class Profile implements OnInit {
       this.allPosts.update(list =>
         list.map(p =>
           p.id === u.id
-            ? { ...p, content: u.content, journeyId: u.journeyId, title: this.journeys().find(j => j.journey_id === u.journeyId)?.journey_name }
+            ? {
+                ...p,
+                content: u.content,
+                journeyId: u.journeyId,
+                visibility: u.visibility ?? p.visibility,
+                title: this.journeys().find(j => j.journey_id === u.journeyId)?.journey_name
+              }
             : p
         )
       )
@@ -214,6 +220,7 @@ export class Profile implements OnInit {
       content: f.content,
       type: f.type,
       journeyId: f.journey_id,
+      visibility: f.visibility,
       createdAt: new Date(f.created_at ?? f.date_publish),
       reactions: { like: likeCount.get(f.flurr_id) ?? 0 },
       commentsCount: comments.get(f.flurr_id) ?? 0,

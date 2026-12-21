@@ -57,6 +57,10 @@ CREATE TABLE IF NOT EXISTS flurrs (
   poster_id uuid,
   created_at timestamptz DEFAULT now(),
   updated_at timestamptz DEFAULT now(),
+  -- who can see it: public | followers | private (rules in 002_rls.sql)
+  visibility text NOT NULL DEFAULT 'public',
+  CONSTRAINT flurrs_visibility_check CHECK (visibility IN ('public', 'followers', 'private')),
+  CONSTRAINT flurrs_space_posts_public CHECK (space_id IS NULL OR visibility = 'public'),
   CONSTRAINT fk_flurrs_journey FOREIGN KEY (journey_id) REFERENCES journeys(journey_id) ON DELETE SET NULL,
   CONSTRAINT fk_flurrs_space FOREIGN KEY (space_id) REFERENCES spaces(space_id) ON DELETE SET NULL,
   CONSTRAINT fk_flurrs_poster FOREIGN KEY (poster_id) REFERENCES users(user_id) ON DELETE CASCADE
@@ -237,4 +241,12 @@ CREATE TABLE IF NOT EXISTS notifications (
 
   CONSTRAINT fk_notifications_message
     FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE SET NULL
+);
+
+-- Saved posts (bookmarks)
+CREATE TABLE IF NOT EXISTS saved_flurrs (
+  user_id    uuid NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  flurr_id   uuid NOT NULL REFERENCES flurrs(flurr_id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, flurr_id)
 );

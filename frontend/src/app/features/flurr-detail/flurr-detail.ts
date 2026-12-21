@@ -76,11 +76,7 @@ export class FlurrDetailComponent implements OnInit {
       const [{ data: row, error }, { data: likes }, comments] = await Promise.all([
         supabase
           .from('flurrs')
-          .select(`
-            flurr_id, type, content, date_publish, created_at, poster_id, space_id,
-            poster:poster_id(user_id, full_name, avatar_img, email),
-            space:space_id(space_id, space_name)
-          `)
+          .select('*, poster:poster_id(user_id, full_name, avatar_img, email), space:space_id(space_id, space_name)')
           .eq('flurr_id', flurrId)
           .maybeSingle(),
         supabase.from('flurr_action').select('flurr_id').eq('flurr_id', flurrId).eq('is_liked', true).is('comment_id', null),
@@ -104,8 +100,11 @@ export class FlurrDetailComponent implements OnInit {
         reactions: { like: likes?.length ?? 0 },
         commentsCount: comments.get(flurrId) ?? 0,
         spaceId: space?.space_id,
-        spaceName: space?.space_name
+        spaceName: space?.space_name,
+        visibility: (row as any).visibility
       };
+      (this.post as any).type = row.type;
+      (this.post as any).journeyId = row.journey_id;
       (this.post as any).poster = { user_id: poster?.user_id ?? row.poster_id };
     } catch (err) {
       console.error('loadFlurr error:', err);

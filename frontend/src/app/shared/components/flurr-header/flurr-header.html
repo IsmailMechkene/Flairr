@@ -156,6 +156,9 @@
           <a class="f-menu__item" role="menuitem" routerLink="/notifications" (click)="menuOpen.set(false)">
             <f-icon name="bell" [size]="18" /> Notifications
           </a>
+          <a class="f-menu__item" role="menuitem" routerLink="/saved" (click)="menuOpen.set(false)">
+            <f-icon name="bookmark" [size]="18" /> Saved
+          </a>
           <div class="f-menu__sep"></div>
           <button type="button" class="f-menu__item f-menu__item--danger" role="menuitem" (click)="openLogoutDialog()">
             <f-icon name="logout" [size]="18" /> Log out

@@ -11,6 +11,7 @@ import { JourneyCreationCardDialog, JourneyDialogResult } from '../journey-creat
 import { Icon } from '../../ui/icon';
 import { ToastService } from '../../ui/toast';
 import { flairrDialog } from '../../ui/dialog-config';
+import { VISIBILITY_OPTIONS, Visibility, visibilityOption } from '../../utils/visibility';
 
 export interface ComposerData {
   /** Post inside a space instead of on the profile. */
@@ -20,13 +21,14 @@ export interface ComposerData {
   journeyId?: string | null;
   /** Edit an existing post (text and journey). */
   /** journeyId undefined = not known by the caller; it's read before editing. */
-  edit?: { id: string; content: string; journeyId?: string | null; type?: string };
+  edit?: { id: string; content: string; journeyId?: string | null; type?: string; visibility?: Visibility };
 }
 
 export interface ComposerResult {
   id: string;
   content: string;
   journeyId: string | null;
+  visibility: Visibility;
 }
 
 interface Attachment {
@@ -60,6 +62,12 @@ export class ComposerDialog implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('fileInput') fileInput?: ElementRef<HTMLInputElement>;
 
   readonly maxChars = MAX_CHARS;
+  readonly visibilityOptions = VISIBILITY_OPTIONS;
+
+  /** Last audience used, so a private journal stays private by default. */
+  visibility: Visibility = this.data.edit?.visibility ?? ((typeof localStorage !== 'undefined' && (localStorage.getItem('flairr.visibility') as Visibility)) || 'public');
+  private originalVisibility: Visibility | undefined = this.data.edit?.visibility;
+  audienceOpen = false;
   readonly fallback = 'assets/images/default-profile-picture.png';
 
   content = this.data.edit?.content ?? '';
@@ -95,7 +103,11 @@ export class ComposerDialog implements OnInit, AfterViewInit, OnDestroy {
     const text = this.content.trim();
     if (this.submitting || this.remaining < 0) return false;
     if (this.isEdit) {
-      return !this.loadingEdit && !!text && (text !== this.data.edit!.content.trim() || this.journeyId !== this.originalJourneyId);
+      return (
+        !this.loadingEdit &&
+        !!text &&
+        (text !== this.data.edit!.content.trim() || this.journeyId !== this.originalJourneyId || this.visibility !== this.originalVisibility)
+      );
     }
     return !!text || this.attachments.length > 0;
   }
@@ -112,12 +124,15 @@ export class ComposerDialog implements OnInit, AfterViewInit, OnDestroy {
 
     // Editing a post whose journey the caller didn't know: read it first, so
     // saving doesn't silently take the post out of its journey.
-    if (this.isEdit && (this.data.edit!.journeyId === undefined || !this.editType)) {
+    if (this.isEdit && (this.data.edit!.journeyId === undefined || !this.editType || !this.data.edit!.visibility)) {
       this.loadingEdit = true;
-      const { data } = await supabase.from('flurrs').select('journey_id, type').eq('flurr_id', this.data.edit!.id).maybeSingle();
+      // select * rather than naming visibility: works before the 005 migration too.
+      const { data } = await supabase.from('flurrs').select('*').eq('flurr_id', this.data.edit!.id).maybeSingle();
       this.originalJourneyId = data?.journey_id ?? null;
       this.journeyId = this.originalJourneyId;
       this.editType = data?.type ?? this.editType;
+      this.originalVisibility = (data?.visibility as Visibility) ?? 'public';
+      this.visibility = this.originalVisibility;
       this.loadingEdit = false;
     }
 
@@ -158,6 +173,15 @@ export class ComposerDialog implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
     this.journeyId = value || null;
+  }
+
+  get audience() {
+    return visibilityOption(this.visibility);
+  }
+
+  setVisibility(v: Visibility) {
+    this.visibility = v;
+    this.audienceOpen = false;
   }
 
   /* ---------- media ---------- */
@@ -253,14 +277,20 @@ export class ComposerDialog implements OnInit, AfterViewInit, OnDestroy {
     try {
       if (this.isEdit) {
         const { data } = await supabase.auth.getSession();
+        const changes: Record<string, unknown> = {
+          content,
+          journey_id: this.inSpace ? null : this.journeyId,
+          updated_at: new Date().toISOString()
+        };
+        if (!this.inSpace && this.visibility !== this.originalVisibility) changes['visibility'] = this.visibility;
         const { error } = await supabase
           .from('flurrs')
-          .update({ content, journey_id: this.inSpace ? null : this.journeyId, updated_at: new Date().toISOString() })
+          .update(changes)
           .eq('flurr_id', this.data.edit!.id)
           .eq('poster_id', data.session?.user?.id ?? '');
         if (error) throw error;
 
-        const result = { id: this.data.edit!.id, content, journeyId: this.journeyId };
+        const result = { id: this.data.edit!.id, content, journeyId: this.journeyId, visibility: this.visibility };
         this.feedEvents.flurrUpdated.next(result);
         this.toast.success('Post updated.');
         this.dialogRef.close(result);
@@ -270,7 +300,7 @@ export class ComposerDialog implements OnInit, AfterViewInit, OnDestroy {
       this.progress = 'Posting…';
       const flurr = this.inSpace
         ? await this.flurrs.insertFlurr('space', content, undefined, this.data.spaceId)
-        : await this.flurrs.insertFlurr('flurr', content, this.journeyId ?? undefined);
+        : await this.flurrs.insertFlurr('flurr', content, this.journeyId ?? undefined, undefined, this.visibility);
       if (!flurr) throw new Error('Not signed in');
 
       for (let i = 0; i < this.attachments.length; i++) {
@@ -281,7 +311,8 @@ export class ComposerDialog implements OnInit, AfterViewInit, OnDestroy {
 
       this.feedEvents.flurrCreated.next(this.inSpace ? { type: 'space', spaceId: this.data.spaceId } : { type: 'flurr' });
       this.toast.success(this.inSpace ? 'Posted to the space.' : 'Your flurr is live.');
-      this.dialogRef.close({ id: flurr.flurr_id, content, journeyId: this.journeyId });
+      if (!this.inSpace) localStorage.setItem('flairr.visibility', this.visibility);
+      this.dialogRef.close({ id: flurr.flurr_id, content, journeyId: this.journeyId, visibility: this.inSpace ? 'public' : this.visibility });
     } catch (err) {
       console.error('composer submit error', err);
       this.toast.error(this.isEdit ? 'Your changes weren’t saved. Try again.' : 'Your post couldn’t be shared. Try again.');

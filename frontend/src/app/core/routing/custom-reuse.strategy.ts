@@ -12,6 +12,7 @@ export class CustomRouteReuseStrategy extends BaseRouteReuseStrategy {
     'explore',
     'profile',
     'profile/:profileId',
+    'saved',
   ]);
 
   override shouldDetach(route: ActivatedRouteSnapshot): boolean {

@@ -28,4 +28,8 @@ export interface PostInfo {
   /** Set for posts made inside a space. */
   spaceId?: string;
   spaceName?: string;
+  /** public | followers | private (flurrs.visibility). Missing means public. */
+  visibility?: string;
+  /** I bookmarked it. */
+  saved?: boolean;
 }

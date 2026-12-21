@@ -47,6 +47,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/notifications/notifications').then(m => m.Notifications)
       },
       {
+        path: 'saved',
+        loadComponent: () => import('./features/saved/saved').then(m => m.Saved),
+        title: 'Saved - Flairr'
+      },
+      {
         path: 'flurr/:id',
         loadComponent: () => import('./features/flurr-detail/flurr-detail').then(m => m.FlurrDetailComponent),
         title: 'Post - Flairr'

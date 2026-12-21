@@ -28,6 +28,43 @@
 
 .author-text strong { font-weight: 700; }
 
+.pickers { display: flex; flex-wrap: wrap; gap: 6px; }
+.audience-wrap { position: relative; }
+
+.audience {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--forest);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.audience:hover { border-color: var(--sage); background: var(--field); }
+
+.audience-menu { left: 0; top: calc(100% + 6px); width: 270px; transform-origin: top left; }
+
+.aud-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--field);
+  color: var(--forest);
+}
+
+.f-menu__item.is-active .aud-icon { background: var(--leaf-ink); color: #fff; }
+.aud-text { display: flex; flex-direction: column; flex: 1; line-height: 1.25; }
+.aud-text small { color: var(--muted); font-size: var(--text-xs); font-weight: 500; }
+.aud-check { color: var(--leaf-ink); }
+
 .journey-pick {
   position: relative;
   display: inline-flex;

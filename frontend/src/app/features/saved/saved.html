@@ -1,0 +1,75 @@
+<div class="f-page">
+  <aside class="f-rail f-rail--left">
+    <app-mini-profile-card />
+  </aside>
+
+  <main class="f-feed">
+    <header class="intro f-card">
+      <div>
+        <h1 class="title-page">Saved</h1>
+        <p>Posts you’ve bookmarked. Only you can see this list.</p>
+      </div>
+      <span class="intro-icon"><f-icon name="bookmark" [size]="28" [filled]="true" /></span>
+    </header>
+
+    @if (!available()) {
+      <div class="f-empty f-empty--dashed">
+        <span class="f-empty__icon"><f-icon name="settings" [size]="26" /></span>
+        <p class="f-empty__title">Saving isn’t set up yet</p>
+        <p>Run <code>database/migrations/005_post_privacy_and_saved.sql</code>, then re-run <code>002_rls.sql</code>, in the Supabase SQL editor.</p>
+      </div>
+    } @else {
+      @if (counts().all > 0) {
+        <div class="toolbar">
+          <div class="seg" role="tablist" aria-label="Filter saved posts">
+            <button type="button" role="tab" [class.is-active]="filter() === 'all'" (click)="filter.set('all')">All <span>{{ counts().all }}</span></button>
+            <button type="button" role="tab" [class.is-active]="filter() === 'posts'" (click)="filter.set('posts')">Posts <span>{{ counts().posts }}</span></button>
+            <button type="button" role="tab" [class.is-active]="filter() === 'spaces'" (click)="filter.set('spaces')">Spaces <span>{{ counts().spaces }}</span></button>
+          </div>
+          @if (counts().all > 4) {
+            <label class="search">
+              <f-icon name="search" [size]="16" />
+              <span class="sr-only">Search saved posts</span>
+              <input type="search" [value]="query()" (input)="query.set($any($event.target).value)" placeholder="Search saved" />
+            </label>
+          }
+        </div>
+      }
+
+      @if (loading()) {
+        <f-skeleton variant="post" [count]="2" />
+      } @else if (error()) {
+        <div class="f-empty f-empty--dashed">
+          <span class="f-empty__icon"><f-icon name="alert" [size]="26" /></span>
+          <p class="f-empty__title">{{ error() }}</p>
+          <button type="button" class="f-btn f-btn--primary" (click)="load()">Retry</button>
+        </div>
+      } @else {
+        @for (p of shown(); track p.id) {
+          <app-post [post]="p" />
+        } @empty {
+          <div class="f-empty f-empty--dashed">
+            <span class="f-empty__icon"><f-icon name="bookmark" [size]="26" /></span>
+            @if (counts().all === 0) {
+              <p class="f-empty__title">Nothing saved yet</p>
+              <p>Tap the bookmark on any post to keep it here for later.</p>
+              <a class="f-btn f-btn--soft" routerLink="/explore">Explore posts</a>
+            } @else {
+              <p class="f-empty__title">No saved posts match</p>
+              <button type="button" class="f-btn f-btn--soft" (click)="filter.set('all'); query.set('')">Show all saved</button>
+            }
+          </div>
+        }
+      }
+    }
+  </main>
+
+  <aside class="f-rail f-rail--right">
+    <section class="tip f-card">
+      <span class="tip-icon"><f-icon name="lock" [size]="20" /></span>
+      <h2 class="title-panel">Private to you</h2>
+      <p>Nobody is told when you save their post. If its author makes it private later, it leaves this list.</p>
+    </section>
+    <f-site-footer />
+  </aside>
+</div>

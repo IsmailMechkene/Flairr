@@ -29,7 +29,12 @@
         </a>
       </div>
 
-      <a class="f-btn f-btn--primary f-btn--block" [routerLink]="['/profile', u.userID]">View profile</a>
+      <div class="actions">
+        <a class="f-btn f-btn--primary" [routerLink]="['/profile', u.userID]">View profile</a>
+        <a class="f-btn f-btn--outline f-btn--icon" routerLink="/saved" aria-label="Saved posts" title="Saved posts">
+          <f-icon name="bookmark" [size]="18" />
+        </a>
+      </div>
     </div>
   </section>
 } @else {

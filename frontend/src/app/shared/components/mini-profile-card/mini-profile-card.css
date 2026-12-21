@@ -95,3 +95,11 @@
 .stats a:hover { background: var(--surface); }
 .stats strong { font-size: 1.15rem; font-weight: 750; font-variant-numeric: tabular-nums; }
 .stats span { color: var(--muted); font-size: var(--text-xs); font-weight: 600; }
+
+.actions {
+  display: flex;
+  gap: var(--sp-2);
+  width: 100%;
+}
+
+.actions .f-btn--primary { flex: 1; }

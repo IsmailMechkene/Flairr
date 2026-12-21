@@ -40,7 +40,10 @@
           </a>
         } @else {
           <span aria-hidden="true">·</span>
-          <f-icon name="globe" [size]="13" title="Public" />
+          <span class="audience" [class.is-limited]="audience.value !== 'public'" [title]="audience.hint">
+            <f-icon [name]="audience.icon" [size]="13" />
+            @if (audience.value !== 'public') { {{ audience.short }} }
+          </span>
         }
       </div>
     </div>
@@ -62,6 +65,9 @@
               </div>
             </div>
           } @else {
+            <button type="button" role="menuitem" class="f-menu__item" (click)="toggleSave()">
+              <f-icon [name]="post.saved ? 'bookmark-check' : 'bookmark'" [size]="18" /> {{ post.saved ? 'Remove from Saved' : 'Save post' }}
+            </button>
             <button type="button" role="menuitem" class="f-menu__item" (click)="share()">
               <f-icon name="send" [size]="18" /> Send to a friend
             </button>
@@ -162,6 +168,11 @@
       <button type="button" class="action" (click)="share()">
         <f-icon name="share" [size]="20" />
         <span>Share</span>
+      </button>
+      <button type="button" class="action save" [class.is-saved]="post.saved" [attr.aria-pressed]="!!post.saved"
+        [attr.aria-label]="post.saved ? 'Remove from Saved' : 'Save post'" [title]="post.saved ? 'Saved' : 'Save'"
+        [disabled]="saveBusy" (click)="toggleSave()">
+        <f-icon name="bookmark" [size]="20" [filled]="!!post.saved" />
       </button>
     </footer>
 

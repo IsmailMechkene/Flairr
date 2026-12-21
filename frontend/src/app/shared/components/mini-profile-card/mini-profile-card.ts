@@ -2,11 +2,12 @@ import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { UserService } from '../../../core/services/user.service';
 import { Skeleton } from '../../ui/skeleton';
+import { Icon } from '../../ui/icon';
 
 @Component({
   selector: 'app-mini-profile-card',
   standalone: true,
-  imports: [RouterLink, Skeleton],
+  imports: [RouterLink, Skeleton, Icon],
   templateUrl: './mini-profile-card.html',
   styleUrls: ['./mini-profile-card.css']
 })

@@ -15,6 +15,12 @@ Run these in order in the Supabase SQL editor:
    Follows live only in `request_follow` (`status = 'accepted'`).
 4. `migrations/004_indexes.sql`: indexes on the columns feeds, comments,
    likes, messages and notifications filter by. Safe to run at any time.
+5. `migrations/005_post_privacy_and_saved.sql`: post visibility
+   (`public` / `followers` / `private`) and the `saved_flurrs` table.
+   **Then re-run `002_rls.sql`**, which holds the rules for both.
+
+For a brand-new database, `init.sql` already includes what 005 adds; running
+005 afterwards is harmless.
 
 ## Testing the RLS policies locally
 
@@ -28,6 +34,7 @@ psql -d flairr_test -f migrations/tests/supabase_stub.sql
 psql -d flairr_test -f migrations/init.sql
 psql -d flairr_test -f migrations/002_rls.sql
 psql -d flairr_test -f migrations/003_drop_friends.sql
+psql -d flairr_test -f migrations/005_post_privacy_and_saved.sql
 psql -d flairr_test -f migrations/tests/rls_tests.sql   # prints PASS/FAIL per check
 dropdb flairr_test
 ```
