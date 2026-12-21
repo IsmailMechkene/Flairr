@@ -50,16 +50,26 @@ ALTER TABLE public.flurrs             ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.flurr_files        ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.comments           ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.flurr_action       ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.likes              ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.comment_actions    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.request_follow     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.conversations      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.participants       ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.messages           ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.texte_msg          ENABLE ROW LEVEL SECURITY;  -- legacy, unused: no policies = no access
 ALTER TABLE public.conversation_reads ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.saved_flurrs       ENABLE ROW LEVEL SECURITY;  -- 005_post_privacy_and_saved.sql
 ALTER TABLE public.notifications      ENABLE ROW LEVEL SECURITY;
+
+-- Legacy tables the app doesn't use. Some databases never had them, so lock
+-- them only if they exist (texte_msg gets no policies at all = no access).
+DO $$
+DECLARE
+  t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['likes', 'comment_actions', 'texte_msg'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN
+      EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+    END IF;
+  END LOOP;
+END $$;
 
 -- -----------------------------------------------------------------------------
 -- 2. Helpers
@@ -226,17 +236,19 @@ CREATE POLICY saved_flurrs_delete_own ON public.saved_flurrs
   FOR DELETE TO authenticated USING (user_id = auth.uid());
 
 -- likes / comment_actions are not used by the frontend yet; same rules.
-CREATE POLICY likes_select ON public.likes
-  FOR SELECT TO authenticated USING (true);
-CREATE POLICY likes_write_own ON public.likes
-  FOR ALL TO authenticated
-  USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
-
-CREATE POLICY comment_actions_select ON public.comment_actions
-  FOR SELECT TO authenticated USING (true);
-CREATE POLICY comment_actions_write_own ON public.comment_actions
-  FOR ALL TO authenticated
-  USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
+-- Only if those legacy tables exist in this database.
+DO $$
+DECLARE
+  t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['likes', 'comment_actions'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN
+      EXECUTE format('CREATE POLICY %I ON public.%I FOR SELECT TO authenticated USING (true)', t || '_select', t);
+      EXECUTE format('CREATE POLICY %I ON public.%I FOR ALL TO authenticated
+                        USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid())', t || '_write_own', t);
+    END IF;
+  END LOOP;
+END $$;
 
 -- -----------------------------------------------------------------------------
 -- 6. Follows

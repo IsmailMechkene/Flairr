@@ -47,6 +47,9 @@ CREATE TABLE IF NOT EXISTS public.saved_flurrs (
 CREATE INDEX IF NOT EXISTS idx_saved_flurrs_user_created ON public.saved_flurrs (user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_saved_flurrs_flurr        ON public.saved_flurrs (flurr_id);
 
+-- Locked until 002_rls.sql adds its policies (RLS with no policies = no rows).
+ALTER TABLE public.saved_flurrs ENABLE ROW LEVEL SECURITY;
+
 -- Supabase exposes new tables to the API roles; RLS (002) decides the rows.
 GRANT SELECT, INSERT, DELETE ON public.saved_flurrs TO authenticated;
 

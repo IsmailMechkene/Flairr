@@ -236,7 +236,10 @@ SELECT t('saved: owner unsaves', :B,
   $q$with x as (delete from saved_flurrs returning 1) select count(*)::text from x$q$, '1');
 
 -- 11. Legacy table locked
-SELECT t('texte_msg: no access at all', :A, 'select count(*)::text from texte_msg', '0');
+-- Some databases never had this table; then there is nothing to reach.
+SELECT t('texte_msg: no access at all (or table absent)', :A,
+  $q$select case when to_regclass('public.texte_msg') is null then '0'
+     else (xpath('/row/count/text()', query_to_xml('select count(*) from public.texte_msg', false, true, '')))[1]::text end$q$, '0');
 
 \pset tuples_only off
 \pset format aligned
