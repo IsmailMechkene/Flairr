@@ -1,108 +1,81 @@
-<h2 class="header-dialog" mat-dialog-title>Create Your Journey</h2>
-
-<form #f="ngForm">
-  <mat-dialog-content class="content-dialog">
-
-    <!-- upper section: user info and privacy -->
-    <div class="flurr-upper">
-      <div class="user-info">
-        <img [src]="user()?.avatarImg" alt="avatar-example" />
-      </div>
-
-      <div class="user-details">
-        <h4>{{ user()?.fullName }}</h4>
-
-        <!-- privacy select -->
-        <mat-form-field appearance="outline" class="flurr-select">
-          <mat-select name="selectedPrivacy" [(ngModel)]="model.selectedPrivacy" placeholder="Privacy">
-            <mat-option value="public">Public</mat-option>
-            <mat-option value="private">Private</mat-option>
-            <mat-option value="friends">Friends</mat-option>
-          </mat-select>
-        </mat-form-field>
-      </div>
-    </div>
-
-    <!-- form section: journey name + description + first flurr -->
-    <div class="journey-inputs">
-
-      <!-- journey name -->
-      <mat-form-field appearance="fill" class="journey-field">
-        <mat-label>Journey name</mat-label>
-        <input
-          required
-          matInput
-          name="journeyName"
-          [(ngModel)]="model.journeyName"
-          placeholder="What do you want to call your Journey?"
-        />
-      </mat-form-field>
-
-      <!-- journey description (optional / readonly) -->
-      <mat-form-field appearance="fill" class="journey-field">
-        <mat-label>Journey description</mat-label>
-        <input
-          required
-          matInput
-          name="journeyDescription"
-          [(ngModel)]="model.journeyDescription"
-          placeholder="How do you describe the start of your Journey?"
-        />
-      </mat-form-field>
-
-      <!-- first Flurr textarea -->
-      <!--<mat-form-field appearance="fill" class="flurr-textarea">
-        <mat-label>First Flurr</mat-label>
-        <textarea
-          required
-          matInput
-          cdkTextareaAutosize
-          #autosize="cdkTextareaAutosize"
-          cdkAutosizeMinRows="3"
-          cdkAutosizeMaxRows="3"
-          name="flurrContent"
-          [(ngModel)]="model.flurrContent"
-          placeholder="Now, share with us your first Flurr..."
-        ></textarea>
-      </mat-form-field>-->
-
-    </div>
-
-    <!-- bottom section: optional media buttons -->
-    <!--<div class="flurr-bottom">
-      <p-fileUpload
-        name="files"
-        [customUpload]="true"
-        [auto]="false"
-        [multiple]="true"
-        accept="image/*,video/*"
-        [maxFileSize]="50 * 1024 * 1024"
-        [showUploadButton]="false"
-        (onSelect)="onFileSelect($event)"
-      >
-        <ng-template #empty>
-          <div>Drag and drop files here</div>
-        </ng-template>
-      </p-fileUpload>
-    </div>-->
-
-  </mat-dialog-content>
-
-  <!-- actions: submit button -->
-  <mat-dialog-actions class="footer-dialog">
-    <button
-      class="btn"
-      id="flurrBtn"
-      matButton
-      [disabled]="f.invalid || isSubmitting"
-      (click)="onSubmit()"
-    >
-      <ng-container *ngIf="!isSubmitting; else loadingTpl">
-        Add the Journey!
-      </ng-container>
-      <ng-template #loadingTpl>
-        <i class="pi pi-spin pi-spinner" style="font-size: 2rem"></i>
-      </ng-template>
+<form class="fd" (ngSubmit)="save()">
+  <header class="fd-head">
+    <span class="fd-head-icon"><f-icon name="route" [size]="20" /></span>
+    <h2 class="title-dialog">{{ isEdit ? 'Edit journey' : 'Start a journey' }}</h2>
+    <button type="button" class="f-btn f-btn--ghost f-btn--icon f-btn--sm" aria-label="Close" (click)="close()">
+      <f-icon name="x" [size]="20" />
     </button>
-  </mat-dialog-actions>
+  </header>
+
+  <div class="fd-body">
+    @if (confirmingDelete) {
+      <div class="danger-zone">
+        <span class="danger-icon"><f-icon name="trash" [size]="24" /></span>
+        <h3>Delete “{{ data.journey?.journey_name }}”?</h3>
+        <p>
+          @if (postCount === null) {
+            Checking its posts…
+          } @else if (postCount === 0) {
+            This journey has no posts.
+          } @else {
+            Its {{ postCount }} {{ postCount === 1 ? 'post stays' : 'posts stay' }} on your profile; {{ postCount === 1 ? 'it just leaves' : 'they just leave' }} the journey.
+          }
+        </p>
+      </div>
+    } @else {
+      @if (!isEdit) {
+        <p class="lead">A journey groups your posts into one story: a project, a goal, something you’re learning. Your followers can follow it from start to finish.</p>
+      }
+
+      <div class="f-field">
+        <label class="f-label" for="journey-name">
+          Name <small>{{ name.length }}/{{ maxName }}</small>
+        </label>
+        <input
+          #nameInput
+          id="journey-name"
+          name="name"
+          class="f-control"
+          [class.is-invalid]="name.length > maxName"
+          [(ngModel)]="name"
+          [attr.maxlength]="maxName + 10"
+          placeholder="e.g. Building my portfolio"
+          autocomplete="off"
+        />
+      </div>
+
+      @if (!isEdit && !name.trim()) {
+        <div class="ideas">
+          <span class="f-hint">Need an idea?</span>
+          @for (s of suggestions; track s) {
+            <button type="button" class="idea" (click)="name = s">{{ s }}</button>
+          }
+        </div>
+      }
+
+      @if (error) {
+        <p class="f-alert" role="alert"><f-icon name="info" [size]="16" /> {{ error }}</p>
+      }
+    }
+  </div>
+
+  <footer class="fd-foot">
+    @if (confirmingDelete) {
+      <button type="button" class="f-btn f-btn--outline" [disabled]="deleting" (click)="confirmingDelete = false">Keep it</button>
+      <button type="button" class="f-btn f-btn--danger" [disabled]="deleting || postCount === null" (click)="confirmDelete()">
+        @if (deleting) { <span class="f-spin"></span> } Delete journey
+      </button>
+    } @else {
+      @if (isEdit) {
+        <button type="button" class="f-btn f-btn--danger-soft fd-foot-start" (click)="askDelete()">
+          <f-icon name="trash" [size]="16" /> Delete
+        </button>
+      }
+      <button type="button" class="f-btn f-btn--outline" (click)="close()">Cancel</button>
+      <button type="submit" class="f-btn f-btn--primary" [disabled]="!canSave">
+        @if (saving) { <span class="f-spin"></span> }
+        {{ isEdit ? 'Save' : 'Start journey' }}
+      </button>
+    }
+  </footer>
 </form>

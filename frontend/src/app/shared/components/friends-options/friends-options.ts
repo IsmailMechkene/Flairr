@@ -10,7 +10,7 @@ export interface FriendsTab {
 
 export const FRIENDS_TABS: FriendsTab[] = [
   { key: 0, name: 'Requests', icon: 'user-plus', slug: 'requests' },
-  { key: 1, name: 'Suggestions', icon: 'sparkles', slug: 'suggestions' },
+  { key: 1, name: 'Suggestions', icon: 'user-search', slug: 'suggestions' },
   { key: 2, name: 'Followers', icon: 'user-check', slug: 'followers' },
   { key: 3, name: 'Following', icon: 'user-heart', slug: 'following' }
 ];

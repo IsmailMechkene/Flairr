@@ -1,0 +1,105 @@
+<form class="fd" (ngSubmit)="submit()" [class.is-dragging]="dragging">
+  <header class="fd-head">
+    <h2 class="title-dialog">{{ title }}</h2>
+    <button type="button" class="f-btn f-btn--ghost f-btn--icon f-btn--sm" aria-label="Close" (click)="close()">
+      <f-icon name="x" [size]="20" />
+    </button>
+  </header>
+
+  <div class="fd-body">
+    <div class="author">
+      <img [src]="user()?.avatarImg || fallback" alt="" />
+      <div class="author-text">
+        <strong>{{ user()?.fullName || 'You' }}</strong>
+        @if (inSpace) {
+          <span class="f-chip"><f-icon name="spaces" [size]="12" /> {{ data.spaceName || 'Space' }}</span>
+        } @else {
+          <label class="journey-pick">
+            <f-icon name="route" [size]="14" />
+            <span class="sr-only">Journey</span>
+            <select #journeySelect name="journey" [value]="journeyId ?? ''" (change)="onJourneyChange(journeySelect)">
+              <option value="">No journey</option>
+              @for (j of journeys; track j.journey_id) {
+                <option [value]="j.journey_id" [selected]="j.journey_id === journeyId">{{ j.journey_name }}</option>
+              }
+              <option value="__new">+ New journey…</option>
+            </select>
+          </label>
+        }
+      </div>
+    </div>
+
+    <textarea
+      #textarea
+      name="content"
+      class="text"
+      rows="5"
+      [(ngModel)]="content"
+      (keydown)="onKeydown($event)"
+      (paste)="onPaste($event)"
+      [placeholder]="inSpace ? 'Start a discussion…' : 'What are you working on? Use #tags to help people find it.'"
+      aria-label="Post text"
+    ></textarea>
+
+    @if (attachments.length) {
+      <div class="media" [class.single]="attachments.length === 1">
+        @for (a of attachments; track a.url; let i = $index) {
+          <figure class="thumb">
+            @if (a.kind === 'image') {
+              <img [src]="a.url" [alt]="a.file.name" />
+            } @else {
+              <video [src]="a.url" muted playsinline preload="metadata"></video>
+              <span class="video-tag"><f-icon name="video" [size]="12" /> Video</span>
+            }
+            <button type="button" class="remove" aria-label="Remove attachment" [disabled]="submitting" (click)="removeAttachment(i)">
+              <f-icon name="x" [size]="15" [stroke]="2.4" />
+            </button>
+          </figure>
+        }
+        @if (attachments.length < 10) {
+          <button type="button" class="thumb add" [disabled]="submitting" (click)="pickFiles()">
+            <f-icon name="plus" [size]="22" />
+            <span>Add</span>
+          </button>
+        }
+      </div>
+    }
+
+    @if (isEdit) {
+      <p class="f-hint edit-note"><f-icon name="info" [size]="13" /> Photos and videos can’t be changed after posting.</p>
+    }
+
+    @if (dragging) {
+      <div class="drop">
+        <f-icon name="image" [size]="30" />
+        Drop photos or videos to add them
+      </div>
+    }
+  </div>
+
+  <footer class="fd-foot">
+    @if (!isEdit) {
+      <div class="tools fd-foot-start">
+        <input #fileInput type="file" accept="image/*,video/*" multiple hidden (change)="onFilesChosen($event)" />
+        <button type="button" class="tool" title="Add photos or videos" aria-label="Add photos or videos" [disabled]="submitting" (click)="pickFiles()">
+          <f-icon name="image" [size]="20" />
+        </button>
+        <button type="button" class="tool" title="Add a hashtag" aria-label="Add a hashtag" [disabled]="submitting" (click)="insertHashtag()">
+          <span class="hash">#</span>
+        </button>
+      </div>
+    } @else {
+      <span class="fd-foot-start"></span>
+    }
+
+    <span class="count" [class.warn]="remaining < 100" [class.over]="remaining < 0">{{ remaining < 200 ? remaining : '' }}</span>
+
+    @if (progress) {
+      <span class="progress">{{ progress }}</span>
+    }
+    <button type="submit" class="f-btn f-btn--primary" [disabled]="!canSubmit">
+      @if (submitting) { <span class="f-spin"></span> }
+      {{ isEdit ? 'Save' : 'Post' }}
+    </button>
+  </footer>
+</form>

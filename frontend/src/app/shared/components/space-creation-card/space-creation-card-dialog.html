@@ -1,67 +1,51 @@
-<h2 class="header-dialog" mat-dialog-title>Create Your Space</h2>
-<form #f="ngForm" action="">
-<mat-dialog-content class="content-dialog">
-  <div class="flurr-upper">
-    <div class="user-info">
-      <img [src]="user()?.avatarImg" alt="avatar-example" />
+<form class="fd" (ngSubmit)="save()">
+  <header class="fd-head">
+    <span class="fd-head-icon"><f-icon name="spaces" [size]="20" /></span>
+    <h2 class="title-dialog">Create a space</h2>
+    <button type="button" class="f-btn f-btn--ghost f-btn--icon f-btn--sm" aria-label="Close" (click)="close()">
+      <f-icon name="x" [size]="20" />
+    </button>
+  </header>
+
+  <div class="fd-body">
+    <div class="identity">
+      <input #iconInput type="file" accept="image/*" hidden (change)="onIconChosen($event)" />
+      <button type="button" class="icon-pick" (click)="pickIcon()" [attr.aria-label]="iconPreview ? 'Change icon' : 'Add an icon'">
+        @if (iconPreview) {
+          <img [src]="iconPreview" alt="" />
+        } @else {
+          <span class="initial">{{ initial }}</span>
+        }
+        <span class="cam"><f-icon name="image" [size]="14" /></span>
+      </button>
+      <div class="identity-text">
+        <strong>{{ name.trim() || 'Your new space' }}</strong>
+        <span>by {{ user()?.fullName || 'you' }} · Public</span>
+      </div>
     </div>
-    <div class="user-details">
-      <h4>{{ user()?.fullName }}</h4>
-      <mat-form-field appearance="outline" class="flurr-select" id="privacy-select">
-        <!--<mat-label>Choose privacy</mat-label>-->
-        <mat-select placeholder="public" [(ngModel)]="model.selectedPrivacy" name="selectedPrivacy">
-          <mat-option value="public">public</mat-option>
-          <mat-option value="private">private</mat-option>
-          <mat-option value="friends">friends</mat-option>
-        </mat-select>
-      </mat-form-field>
+
+    <div class="f-field">
+      <label class="f-label" for="space-name">Name <small>{{ name.length }}/{{ maxName }}</small></label>
+      <input #nameInput id="space-name" name="name" class="f-control" [class.is-invalid]="name.length > maxName"
+        [(ngModel)]="name" placeholder="e.g. Angular builders" autocomplete="off" />
     </div>
+
+    <div class="f-field">
+      <label class="f-label" for="space-bio">What’s it about? <small>{{ bio.length }}/{{ maxBio }}</small></label>
+      <textarea id="space-bio" name="bio" rows="3" class="f-control" [class.is-invalid]="bio.length > maxBio"
+        [(ngModel)]="bio" placeholder="Tell people what they’ll find here and who it’s for."></textarea>
+    </div>
+
+    @if (error) {
+      <p class="f-alert" role="alert"><f-icon name="info" [size]="16" /> {{ error }}</p>
+    }
   </div>
 
-  <div class="journey-inputs">
-    <mat-form-field appearance="fill" class="journey-field">
-      <mat-label>Space name</mat-label>
-      <input
-        required
-        matInput
-        placeholder="What do you want to call your Space?"
-        [(ngModel)]="model.spaceName"
-        name="spaceName"
-      />
-    </mat-form-field>
-    <mat-form-field appearance="fill" class="journey-field">
-      <mat-label>Choose Collaborators (optional)</mat-label>
-      <input
-        matInput
-        placeholder="eg: email1, email2, email3..."
-        [(ngModel)]="model.collaborators"
-        name="collaborators"
-      />
-    </mat-form-field>
-
-    <mat-form-field appearance="fill" class="flurr-textarea">
-      <mat-label>Bio</mat-label>
-      <textarea
-        required
-        matInput
-        cdkTextareaAutosize
-        #autosize="cdkTextareaAutosize"
-        cdkAutosizeMinRows="3"
-        cdkAutosizeMaxRows="3"
-        name="spaceBio"
-        [(ngModel)]="model.spaceBio"
-        placeholder="Now, share with us your bio..."
-      ></textarea>
-    </mat-form-field>
-  </div>
-</mat-dialog-content>
-
-<mat-dialog-actions class="footer-dialog">
-  <button id="flurrBtn" class="btn" mat-button [disabled]="f.invalid || isSubmitting" (click)="submit()">
-    <ng-container *ngIf="!isSubmitting; else loadingTpl">Create Space!</ng-container>
-    <ng-template #loadingTpl>
-      <i class="pi pi-spin pi-spinner"></i>
-    </ng-template>
-  </button>
-</mat-dialog-actions>
+  <footer class="fd-foot">
+    <button type="button" class="f-btn f-btn--outline" (click)="close()">Cancel</button>
+    <button type="submit" class="f-btn f-btn--primary" [disabled]="!canSave">
+      @if (saving) { <span class="f-spin"></span> }
+      Create space
+    </button>
+  </footer>
 </form>

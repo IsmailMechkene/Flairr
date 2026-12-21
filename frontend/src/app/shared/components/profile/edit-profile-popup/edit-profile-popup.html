@@ -1,174 +1,71 @@
-<div id="main-container">
-  <header>
-    <h1 class="title">Edit Profile</h1>
-    <button 
-      class="close-btn" 
-      (click)="closeDialog()" 
-      [disabled]="isSaving || isUploadingAvatar || isUploadingBanner"
-    >
-      <svg width="30" height="30" viewBox="0 0 30 30" fill="none">
-        <path d="M8 8L22 22M22 8L8 22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-      </svg>
+<form class="fd" (ngSubmit)="saveProfile()">
+  <header class="fd-head">
+    <h2 class="title-dialog">{{ isSpace ? 'Edit space' : 'Edit profile' }}</h2>
+    <button type="button" class="f-btn f-btn--ghost f-btn--icon f-btn--sm" aria-label="Close" [disabled]="busy" (click)="closeDialog()">
+      <f-icon name="x" [size]="20" />
     </button>
   </header>
 
-  <main>
-    <!-- Error Message -->
-    <div class="error-message" *ngIf="errorMessage">
-      {{ errorMessage }}
+  <div class="fd-body">
+    <div class="visuals">
+      <div class="cover" [class.is-busy]="isUploadingBanner">
+        <img [src]="modifiableInfo.bannerUrl || defaultCover" alt="" />
+        <div class="cover-actions">
+          <button type="button" class="img-btn" [disabled]="busy" (click)="triggerBannerUpload()">
+            @if (isUploadingBanner) { <span class="f-spin"></span> Uploading… } @else { <f-icon name="image" [size]="16" /> Change cover }
+          </button>
+          @if (modifiableInfo.bannerUrl && !isUploadingBanner) {
+            <button type="button" class="img-btn img-btn--icon" aria-label="Remove cover" [disabled]="busy" (click)="removeBanner()">
+              <f-icon name="trash" [size]="15" />
+            </button>
+          }
+        </div>
+      </div>
+
+      <button type="button" class="avatar" [class.square]="isSpace" [class.is-busy]="isUploadingAvatar" [disabled]="busy"
+        (click)="triggerAvatarUpload()" [attr.aria-label]="isSpace ? 'Change space icon' : 'Change profile photo'">
+        <img [src]="modifiableInfo.avatarUrl || defaultAvatar" alt="" />
+        <span class="avatar-overlay">
+          @if (isUploadingAvatar) { <span class="f-spin"></span> } @else { <f-icon name="image" [size]="20" /> }
+        </span>
+      </button>
     </div>
 
-    <!-- Profile Images -->
-    <div id="pictures">
-      <!-- Banner Image -->
-      <div 
-        id="banner-image" 
-        class="image-container"
-        [class.uploading]="isUploadingBanner"
-        (click)="triggerBannerUpload()"
-      >
-        <img 
-          [src]="modifiableInfo.bannerUrl || 'assets/images/default-banner.svg'" 
-          alt="Banner"
-        />
-        <div class="edit-layer">
-          <div class="edit-content" *ngIf="!isUploadingBanner">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-              <circle cx="12" cy="13" r="4"/>
-            </svg>
-            <span>Change Banner</span>
-          </div>
-          <div class="spinner" *ngIf="isUploadingBanner">
-            <div class="loader"></div>
-            <span>Uploading...</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Profile Image -->
-      <div 
-        id="profile-image" 
-        class="image-container"
-        [class.uploading]="isUploadingAvatar"
-        (click)="triggerAvatarUpload()"
-      >
-        <img 
-          [src]="modifiableInfo.avatarUrl || 'assets/images/default-profile-picture.png'" 
-          alt="Profile"
-        />
-        <div class="edit-layer">
-          <div class="edit-content" *ngIf="!isUploadingAvatar">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-              <circle cx="12" cy="13" r="4"/>
-            </svg>
-            <span>Edit</span>
-          </div>
-          <div class="spinner" *ngIf="isUploadingAvatar">
-            <div class="loader"></div>
-          </div>
-        </div>
-      </div>
+    <div class="f-field">
+      <label class="f-label" for="ep-name">
+        {{ isSpace ? 'Space name' : 'Name' }} <small>{{ modifiableInfo.fullName?.length || 0 }}/{{ maxName }}</small>
+      </label>
+      <input id="ep-name" name="fullName" class="f-control" [(ngModel)]="modifiableInfo.fullName"
+        [class.is-invalid]="!modifiableInfo.fullName?.trim() || (modifiableInfo.fullName?.length || 0) > maxName"
+        autocomplete="name" />
     </div>
 
-    <!-- Profile Form -->
-    <form class="profile-form" (ngSubmit)="saveProfile()">
-      
-      <!-- Full Name -->
-      <div class="row">
-        <label>Full Name</label>
-        <div class="inputs">
-          <div class="inputGroup">
-            <input 
-              type="text" 
-              [(ngModel)]="modifiableInfo.fullName" 
-              name="fullName"
-              [disabled]="isSaving || isUploadingAvatar || isUploadingBanner"
-              required
-            />
-            <label>Your full name</label>
-          </div>
-        </div>
-      </div>
+    <div class="f-field">
+      <label class="f-label" for="ep-bio">
+        {{ isSpace ? 'About' : 'Bio' }} <small>{{ modifiableInfo.bio?.length || 0 }}/{{ maxBio }}</small>
+      </label>
+      <textarea id="ep-bio" name="bio" rows="3" class="f-control" [(ngModel)]="modifiableInfo.bio"
+        [class.is-invalid]="(modifiableInfo.bio?.length || 0) > maxBio"
+        [placeholder]="isSpace ? 'What is this space about?' : 'A line or two about you and what you’re working on.'"></textarea>
+    </div>
 
-      <!-- Bio -->
-      <div class="row">
-        <label>Bio</label>
-        <div class="inputs">
-          <div class="inputGroup">
-            <textarea 
-              [(ngModel)]="modifiableInfo.bio" 
-              name="bio"
-              rows="4"
-              [disabled]="isSaving || isUploadingAvatar || isUploadingBanner"
-              maxlength="500"
-            ></textarea>
-            <label>Tell us about yourself...</label>
-          </div>
-        </div>
+    @if (!isSpace && data.email) {
+      <div class="f-field">
+        <span class="f-label">Email</span>
+        <p class="readonly"><f-icon name="message" [size]="15" /> {{ data.email }}</p>
       </div>
+    }
 
-      <!-- Avatar URL (optional manual input) -->
-      <div class="row">
-        <label>Avatar URL <span class="optional">(optional)</span></label>
-        <div class="inputs">
-          <div class="inputGroup">
-            <input 
-              type="url" 
-              [(ngModel)]="modifiableInfo.avatarUrl" 
-              name="avatarUrl"
-              [disabled]="isSaving || isUploadingAvatar || isUploadingBanner"
-            />
-            <label>Or paste a direct image URL</label>
-          </div>
-        </div>
-      </div>
+    @if (errorMessage) {
+      <p class="f-alert" role="alert"><f-icon name="info" [size]="16" /> {{ errorMessage }}</p>
+    }
+  </div>
 
-      <!-- Banner URL (optional manual input) -->
-      <div class="row">
-        <label>Banner URL <span class="optional">(optional)</span></label>
-        <div class="inputs">
-          <div class="inputGroup">
-            <input 
-              type="url" 
-              [(ngModel)]="modifiableInfo.bannerUrl" 
-              name="bannerUrl"
-              [disabled]="isSaving || isUploadingAvatar || isUploadingBanner"
-            />
-            <label>Or paste a direct image URL</label>
-          </div>
-        </div>
-      </div>
-
-    </form>
-  </main>
-
-  <footer>
-    <button 
-      type="submit" 
-      class="btn save" 
-      (click)="saveProfile()"
-      [class.clicked]="saveClicked"
-      [disabled]="isSaving || isUploadingAvatar || isUploadingBanner"
-    >
-      <div class="svg-wrapper">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-          <path fill="none" d="M0 0h24v24H0z"></path>
-          <path fill="currentColor" d="M1.946 9.315c-.522-.174-.527-.455.01-.634l19.087-6.362c.529-.176.832.12.684.638l-5.454 19.086c-.15.529-.455.547-.679.045L12 14l6-8-8 6-8.054-2.685z"></path>
-        </svg>
-      </div>
-      <span *ngIf="!isSaving">Save Changes</span>
-      <span *ngIf="isSaving">Saving...</span>
-    </button>
-    
-    <button 
-      type="button" 
-      class="btn discard" 
-      (click)="closeDialog()"
-      [disabled]="isSaving || isUploadingAvatar || isUploadingBanner"
-    >
-      Cancel
+  <footer class="fd-foot">
+    <button type="button" class="f-btn f-btn--outline" [disabled]="busy" (click)="closeDialog()">Cancel</button>
+    <button type="submit" class="f-btn f-btn--primary" [disabled]="!canSave">
+      @if (isSaving) { <span class="f-spin"></span> }
+      Save changes
     </button>
   </footer>
-</div>
+</form>

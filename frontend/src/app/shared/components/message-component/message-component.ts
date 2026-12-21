@@ -17,7 +17,7 @@ export class MessageComponent {
   readonly fallback = 'assets/images/default-profile-picture.png';
 
   get preview(): string {
-    return messagePreview(this.contact.lastMessage) || 'Say hello 👋';
+    return messagePreview(this.contact.lastMessage) || 'No messages yet';
   }
 
   onImgError(ev: Event) {

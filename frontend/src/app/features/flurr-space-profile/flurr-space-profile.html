@@ -35,7 +35,7 @@
 
       <main class="f-feed">
         @if (!loading() && canPost()) {
-          <app-space-flurr-creation-card [currentSpaceID]="space()?.space_id" />
+          <app-space-flurr-creation-card [currentSpaceID]="space()?.space_id" [spaceName]="space()?.fullName" />
         }
         @if (!loading() && !canPost()) {
           <div class="join-hint">

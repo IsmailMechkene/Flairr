@@ -8,7 +8,7 @@ import { CardPanel } from '../../shared/components/card-panel/card-panel';
 import { FlurrCreationCard } from '../../shared/components/flurr-creation-card/flurr-creation-card';
 import { Post } from '../../shared/components/post-components/post/post';
 import { JourneysSelector, JourneySelection } from '../../shared/components/profile/journeys-selector/journeys-selector';
-import { JourneyCreationCardDialog } from '../../shared/components/journey-creation-card/journey-creation-card';
+import { JourneyCreationCardDialog, JourneyDialogResult } from '../../shared/components/journey-creation-card/journey-creation-card';
 
 import { supabase } from '../../core/supabase/supabase.client';
 import { UserService } from '../../core/services/user.service';
@@ -21,6 +21,7 @@ import { Skeleton } from '../../shared/ui/skeleton';
 import { SortMenu, SortType } from '../../shared/ui/sort-menu';
 import { Icon } from '../../shared/ui/icon';
 import { ItemPanelInfo } from '../../shared/model/item-panel.type';
+import { flairrDialog } from '../../shared/ui/dialog-config';
 
 @Component({
   selector: 'app-profile',
@@ -69,6 +70,21 @@ export class Profile implements OnInit {
     this.feedEvents.flurrDeleted
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(id => this.allPosts.update(list => list.filter(p => p.id !== id)));
+    this.feedEvents.journeysChanged
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.isOwnProfile() && this.loadProfileFromRoute(true));
+    this.feedEvents.flurrUpdated.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(u =>
+      this.allPosts.update(list =>
+        list.map(p =>
+          p.id === u.id
+            ? { ...p, content: u.content, journeyId: u.journeyId, title: this.journeys().find(j => j.journey_id === u.journeyId)?.journey_name }
+            : p
+        )
+      )
+    );
+    this.feedEvents.profileUpdated
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(e => e.userId && e.userId === this.targetId && this.loadProfileFromRoute(true));
   }
 
   async loadProfileFromRoute(quiet = false) {
@@ -218,19 +234,20 @@ export class Profile implements OnInit {
   }
 
   openJourneyDialog() {
-    this.dialog
-      .open(JourneyCreationCardDialog, { panelClass: 'custom-journey-creation-dialog' })
-      .afterClosed()
-      .subscribe(() => this.refreshJourneys());
+    this.dialog.open(JourneyCreationCardDialog, flairrDialog(460));
   }
 
-  private async refreshJourneys() {
-    if (!this.targetId) return;
-    const { data } = await supabase
-      .from('journeys')
-      .select('journey_id, journey_name, date_creation')
-      .eq('user_id', this.targetId)
-      .order('date_creation', { ascending: false });
-    this.journeys.set(data ?? []);
+  /** Rename or delete; the journeysChanged event reloads the page data. */
+  editJourney(journey: { journey_id: string; journey_name: string }) {
+    this.dialog
+      .open<JourneyCreationCardDialog, unknown, JourneyDialogResult>(JourneyCreationCardDialog, flairrDialog(460, { journey }))
+      .afterClosed()
+      .subscribe(res => {
+        if (res?.action === 'deleted' && this.selectedJourney()?.journey_id === res.journeyId) this.selectedJourney.set(null);
+        if (res?.action === 'renamed' && this.selectedJourney()?.journey_id === res.journeyId) {
+          this.selectedJourney.set({ journey_id: res.journeyId, journey_name: res.name });
+        }
+      });
   }
+
 }

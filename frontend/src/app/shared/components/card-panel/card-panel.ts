@@ -15,6 +15,6 @@ export class CardPanel {
   link = input('');
   noItemsMessage = input('Nothing here yet.');
   /** f-icon name shown in the empty state. */
-  emptyIcon = input('sparkles');
+  emptyIcon = input('inbox');
   items = input<Array<ItemPanelInfo>>([]);
 }

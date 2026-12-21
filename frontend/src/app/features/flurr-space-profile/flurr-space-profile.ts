@@ -56,6 +56,9 @@ export class FlurrSpaceProfile implements OnInit {
     this.feedEvents.flurrCreated
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(e => e.spaceId && e.spaceId === this.spaceId && this.loadSpaceFromRoute(true));
+    this.feedEvents.profileUpdated
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(e => e.spaceId && e.spaceId === this.spaceId && this.loadSpaceFromRoute(true));
     this.feedEvents.flurrDeleted
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(id => this.allPosts.update(list => list.filter(p => p.id !== id)));

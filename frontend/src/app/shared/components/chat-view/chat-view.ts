@@ -20,7 +20,7 @@ import { Subscription } from 'rxjs';
 import { MessagingService } from '../../../core/services/messaging.service';
 import { UserService } from '../../../core/services/user.service';
 import { Contact, Message } from '../../model/messaging.models';
-import { IMAGE_PREFIX, imageUrl, isImageMessage } from '../../utils/message-content';
+import { IMAGE_PREFIX, LIKE_MESSAGE, decodeSharedPost, imageUrl, isImageMessage, isLikeMessage, isPostMessage } from '../../utils/message-content';
 import { Icon } from '../../ui/icon';
 import { Skeleton } from '../../ui/skeleton';
 import { ToastService } from '../../ui/toast';
@@ -61,6 +61,9 @@ export class ChatView implements OnChanges, AfterViewChecked, OnDestroy {
   readonly fallback = 'assets/images/default-profile-picture.png';
   readonly isImage = isImageMessage;
   readonly imageUrl = imageUrl;
+  readonly isPost = isPostMessage;
+  readonly isLike = isLikeMessage;
+  readonly sharedPost = decodeSharedPost;
 
   messages: Message[] = [];
   rows: Row[] = [];
@@ -206,7 +209,7 @@ export class ChatView implements OnChanges, AfterViewChecked, OnDestroy {
   }
 
   sendLike() {
-    this.deliver('👍');
+    this.deliver(LIKE_MESSAGE);
   }
 
   private async deliver(content: string) {
@@ -239,7 +242,7 @@ export class ChatView implements OnChanges, AfterViewChecked, OnDestroy {
       console.error('send error', err);
       this.messages = this.messages.filter(m => m.id !== tempId);
       this.rebuild();
-      if (!isImageMessage(content) && content !== '👍') this.text = content;
+      if (!isImageMessage(content) && !isLikeMessage(content)) this.text = content;
       this.toast.error('Message not sent. Try again.');
     }
   }
@@ -278,6 +281,21 @@ export class ChatView implements OnChanges, AfterViewChecked, OnDestroy {
       if (this.preview) URL.revokeObjectURL(this.preview);
       this.preview = null;
       this.uploading = false;
+    }
+  }
+
+  async unsend(m: Message) {
+    if (m.id.startsWith('tmp-')) return;
+    const before = this.messages;
+    this.messages = this.messages.filter(x => x.id !== m.id);
+    this.rebuild();
+    try {
+      await this.messaging.deleteMessage(m.id);
+    } catch (err) {
+      console.error('unsend error', err);
+      this.messages = before;
+      this.rebuild();
+      this.toast.error('Couldn’t unsend that message.');
     }
   }
 

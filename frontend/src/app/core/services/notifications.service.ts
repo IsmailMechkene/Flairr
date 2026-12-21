@@ -64,7 +64,7 @@ export class NotificationsService {
 
     /**
      * Fetch all notifications for the current user from Supabase
-     * ✅ FIXED: Fetches actor data separately like your friend's code
+     * FIXED: Fetches actor data separately like your friend's code
      */
     async fetchNotifications(): Promise<Notification[]> {
         const userId = await this.getUserId();

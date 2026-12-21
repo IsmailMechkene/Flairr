@@ -466,6 +466,13 @@ export class MessagingService implements OnDestroy {
         return data.publicUrl;
     }
 
+    /** Unsend one of my messages (RLS only allows deleting your own). */
+    async deleteMessage(messageId: string): Promise<void> {
+        const uid = await this.getCurrentUserId();
+        const { error } = await this.supabase.from('messages').delete().eq('id', messageId).eq('author_id', uid);
+        if (error) throw error;
+    }
+
     async sendMessage(conversationId: string, content: string): Promise<Message> {
         const currentUserId = await this.getCurrentUserId();
         const { data, error } = await this.supabase

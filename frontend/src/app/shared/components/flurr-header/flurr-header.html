@@ -85,6 +85,30 @@
   </nav>
 
   <div class="end">
+    <div class="create">
+      <button type="button" class="create-btn" aria-haspopup="menu" [attr.aria-expanded]="createOpen()" (click)="toggleCreate($event)"
+        aria-label="Create" title="Create">
+        <f-icon name="plus" [size]="20" [stroke]="2.4" />
+        <span>Create</span>
+      </button>
+      @if (createOpen()) {
+        <div class="f-menu create-menu" role="menu">
+          <button type="button" role="menuitem" class="f-menu__item" (click)="create('post')">
+            <span class="mi mi--post"><f-icon name="edit" [size]="17" /></span>
+            <span class="mi-text"><strong>Post</strong><small>Share what you’re working on</small></span>
+          </button>
+          <button type="button" role="menuitem" class="f-menu__item" (click)="create('journey')">
+            <span class="mi mi--journey"><f-icon name="route" [size]="17" /></span>
+            <span class="mi-text"><strong>Journey</strong><small>Group posts into one story</small></span>
+          </button>
+          <button type="button" role="menuitem" class="f-menu__item" (click)="create('space')">
+            <span class="mi mi--space"><f-icon name="spaces" [size]="17" /></span>
+            <span class="mi-text"><strong>Space</strong><small>Start a community</small></span>
+          </button>
+        </div>
+      }
+    </div>
+
     <button type="button" class="icon-btn only-mobile" aria-label="Search" (click)="openMobileSearch(); $event.stopPropagation()">
       <f-icon name="search" [size]="22" />
     </button>

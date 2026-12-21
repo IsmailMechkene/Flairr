@@ -22,6 +22,7 @@ export class JourneysSelector implements OnChanges {
   @Input() selectedId: string | null = null;
   @Output() journeySelected = new EventEmitter<JourneySelection>();
   @Output() createJourney = new EventEmitter<void>();
+  @Output() editJourney = new EventEmitter<Journey>();
 
   readonly collapsedCount = 6;
 

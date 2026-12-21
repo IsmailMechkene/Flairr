@@ -1,20 +1,16 @@
-<div class="container">
-  <div class="icon">
-    <img
-      src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4'/%3E%3Cpolyline points='16 17 21 12 16 7'/%3E%3Cline x1='21' y1='12' x2='9' y2='12'/%3E%3C/svg%3E"
-      alt="logout_icon"
-    />
+<div class="fd sheet">
+  <div class="art">
+    <img [src]="user()?.avatarImg || fallback" alt="" />
+    <span class="wave"><f-icon name="hand" [size]="20" /></span>
   </div>
 
-  <h3>Already leaving?</h3>
-  <h4>We'll keep an eye on your journeys while you're gone. And we will miss you a lot...</h4>
+  <h2 class="title-dialog">Log out{{ firstName ? ', ' + firstName : '' }}?</h2>
+  <p>Your journeys, spaces and messages will be right here when you come back.</p>
 
-  <div class="buttons">
-    <button id="no" type="button" mat-dialog-close>
-      <span>No, I'm staying</span>
-    </button>
-    <button id="yes" type="button" [mat-dialog-close]="true">
-      <span>Yes, log out</span>
+  <div class="actions">
+    <button type="button" class="f-btn f-btn--outline f-btn--lg" (click)="stay()">Stay</button>
+    <button type="button" class="f-btn f-btn--primary f-btn--lg" [disabled]="leaving" (click)="confirm()" cdkFocusInitial>
+      <f-icon name="logout" [size]="18" /> Log out
     </button>
   </div>
 </div>

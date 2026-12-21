@@ -84,6 +84,7 @@ a.name[href]:hover { text-decoration: underline; }
 
 .actions button:hover { color: var(--leaf-strong); }
 .actions .toggle { color: var(--leaf-ink); }
+.actions .danger:hover { color: var(--danger); }
 
 .reply-box {
   display: flex;

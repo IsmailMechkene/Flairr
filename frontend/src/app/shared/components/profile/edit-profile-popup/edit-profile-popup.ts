@@ -1,8 +1,10 @@
 // edit-profile-popup.ts - WITH IMAGE UPLOAD FUNCTIONALITY
-import { Component, Inject, signal, ViewChild, ElementRef } from '@angular/core';
+import { Component, Inject, signal, ViewChild, ElementRef, inject } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { FormsModule } from '@angular/forms';
-import { CommonModule } from '@angular/common';
+import { FeedEventsService } from '../../../../core/services/feed-events.service';
+import { Icon } from '../../../ui/icon';
+import { ToastService } from '../../../ui/toast';
 import { supabase } from '../../../../core/supabase/supabase.client';
 import { UserService } from '../../../../core/services/user.service';
 
@@ -17,7 +19,7 @@ export interface ProfileInfo {
 @Component({
   selector: 'app-edit-profile-popup',
   standalone: true,
-  imports: [FormsModule, CommonModule],
+  imports: [FormsModule, Icon],
   templateUrl: './edit-profile-popup.html',
   styleUrl: './edit-profile-popup.css'
 })
@@ -33,6 +35,31 @@ export class EditProfilePopup {
   isUploadingBanner: boolean = false;
   errorMessage: string = '';
 
+  readonly maxName = 60;
+  readonly maxBio = 280;
+  readonly defaultAvatar = 'assets/images/default-profile-picture.png';
+  readonly defaultCover = 'assets/images/default-banner.svg';
+
+  private feedEvents = inject(FeedEventsService);
+  private toast = inject(ToastService);
+
+  get isSpace(): boolean {
+    return !!(this.data as any).space_id;
+  }
+
+  get busy(): boolean {
+    return this.isSaving || this.isUploadingAvatar || this.isUploadingBanner;
+  }
+
+  get canSave(): boolean {
+    const m = this.modifiableInfo;
+    return !this.busy && !!m.fullName?.trim() && (m.fullName?.length ?? 0) <= this.maxName && (m.bio?.length ?? 0) <= this.maxBio;
+  }
+
+  removeBanner() {
+    this.modifiableInfo.bannerUrl = '';
+  }
+
   constructor(
     private dialogRef: MatDialogRef<EditProfilePopup>,
     @Inject(MAT_DIALOG_DATA) public data: ProfileInfo,
@@ -40,7 +67,6 @@ export class EditProfilePopup {
   ) {
     this.info.set(this.data);
     this.modifiableInfo = { ...this.data };
-    console.log('Edit Profile - Initial data:', this.modifiableInfo);
   }
 
   // Trigger file input for avatar
@@ -304,16 +330,11 @@ export class EditProfilePopup {
         return;
       }
 
-      // Animate save button
-      this.animateSave();
-
-      // Close dialog after short delay
-      setTimeout(() => {
-        this.dialogRef.close({
-          success: true,
-          data: this.modifiableInfo
-        });
-      }, 1000);
+      this.feedEvents.profileUpdated.next(
+        isSpaceProfile ? { spaceId: (this.data as any).space_id } : { userId: (this.data as any).user_id }
+      );
+      this.toast.success(isSpaceProfile ? 'Space updated.' : 'Profile updated.');
+      this.dialogRef.close({ success: true, data: this.modifiableInfo });
 
     } catch (err: any) {
       console.error('Error saving profile:', err);

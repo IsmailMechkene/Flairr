@@ -1,18 +1,18 @@
 import { Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { getSupabase } from '../../core/supabase/supabase.client';
 import { userSignUp } from '../../shared/model/user/usersignun.type';
-import { EmailConfirmationDialog } from '../../shared/components/email-confirmation-dialog/email-confirmation-dialog';
-import { FeatureComingSoonDialog } from '../../shared/components/feature-coming-soon-dialog/feature-coming-soon-dialog';
+import { AuthBrand } from '../auth-shared/auth-brand';
+import { Icon } from '../../shared/ui/icon';
 
 @Component({
   selector: 'app-signup',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, EmailConfirmationDialog, FeatureComingSoonDialog],
+  imports: [FormsModule, RouterLink, AuthBrand, Icon],
   templateUrl: './signup.html',
-  styleUrls: ['./signup.css']
+  styleUrls: ['../auth-shared/auth.css', './signup.css']
 })
 export class Signup {
   model: userSignUp = {
@@ -71,7 +71,7 @@ export class Signup {
 
     // Name validation
     if (this.model.fullName.trim().length < 2) {
-      return 'First name must be at least 2 characters';
+      return 'Your name must be at least 2 characters';
     }
 
     // Terms acceptance
@@ -104,11 +104,6 @@ export class Signup {
       this.isLoading = true;
       this.errorMessage = '';
 
-      console.log('📝 Submitting signup with data:', {
-        email: this.model.email,
-        full_name: this.model.fullName
-      });
-
       const { data, error } = await this.auth.signupWithProfile({
         email: this.model.email.trim(),
         password: this.model.password,
@@ -121,15 +116,13 @@ export class Signup {
         throw new Error(error.message);
       }
 
-      console.log('✅ Signup successful!', data);
-      
-      // Store email and show confirmation dialog
+      // Inline "check your inbox" state.
       this.registeredEmail = this.model.email.trim();
       this.showEmailConfirmDialog = true;
       this.isLoading = false;
       
     } catch (err: any) {
-      console.error('❌ Signup error:', err);
+      console.error('Signup error:', err);
       
       // Handle specific error types
       if (err.message?.includes('already registered') || err.message?.includes('User already registered')) {
@@ -146,6 +139,33 @@ export class Signup {
       
       this.isLoading = false;
     }
+  }
+
+  resending = false;
+  resent = false;
+
+  /** Sends the confirmation email again. */
+  async resend() {
+    if (this.resending || !this.registeredEmail) return;
+    this.resending = true;
+    const { error } = await getSupabase().auth.resend({
+      type: 'signup',
+      email: this.registeredEmail,
+      options: { emailRedirectTo: `${window.location.origin}/auth/callback` }
+    });
+    this.resending = false;
+    this.resent = !error;
+    if (error) this.errorMessage = /rate limit/i.test(error.message) ? 'Wait a minute before asking again.' : 'We couldn’t resend the email.';
+  }
+
+  get maxBirthdate(): string {
+    const d = new Date();
+    d.setFullYear(d.getFullYear() - 13);
+    return d.toISOString().slice(0, 10);
+  }
+
+  get strengthLabel(): string {
+    return { weak: 'Weak', medium: 'Good', strong: 'Strong' }[this.getPasswordStrength()];
   }
 
   onEmailConfirmClose() {

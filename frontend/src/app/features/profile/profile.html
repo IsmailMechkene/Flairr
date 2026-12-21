@@ -26,6 +26,7 @@
             [selectedId]="selectedJourney()?.journey_id ?? null"
             (journeySelected)="onJourneySelected($event)"
             (createJourney)="openJourneyDialog()"
+            (editJourney)="editJourney($event)"
           />
         }
       </aside>
@@ -35,6 +36,21 @@
           <app-flurr-creation-card />
         }
 
+        @if (selectedJourney(); as j) {
+          <div class="journey-bar">
+            <f-icon name="route" [size]="18" />
+            <span class="journey-bar-name">{{ j.journey_name }}</span>
+            <span class="journey-bar-count">{{ posts().length }} {{ posts().length === 1 ? 'post' : 'posts' }}</span>
+            @if (isOwnProfile()) {
+              <button type="button" class="f-btn f-btn--ghost f-btn--sm" (click)="editJourney(j)">
+                <f-icon name="edit" [size]="15" /> Edit
+              </button>
+            }
+            <button type="button" class="f-btn f-btn--ghost f-btn--icon f-btn--sm" aria-label="Show all posts" (click)="onJourneySelected(null)">
+              <f-icon name="x" [size]="16" />
+            </button>
+          </div>
+        }
         <f-sort-menu [label]="selectedJourney()?.journey_name || 'Posts'" [value]="sortType()" (changed)="sortType.set($event)" />
 
         @if (loading()) {

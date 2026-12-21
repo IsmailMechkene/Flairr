@@ -1,258 +1,128 @@
-<div class="layout">
-  <div class="poster">
-    <div class="text">
-      <h3>Create, Learn, Evolve</h3>
-      <h2>Your passion deserves a journey</h2>
-    </div>
-    <img src="assets/images/signin/flairr_example.webp" alt="">
-  </div>
-  <div class="main-container">
-    <h1 class="logo">Flairr.</h1>
-    <div class="sign-in-container">
-      
-      <h2>Get Started Now</h2>
-      <h4>Enter your credentials to access your account</h4>
+<div class="auth">
+  <app-auth-brand />
 
-      <div class="success-message" *ngIf="successMessage">
-        <span class="icon-check"></span>
-        {{ successMessage }}
-      </div>
+  <main class="panel">
+    <div class="card">
+      <div class="mobile-logo">Flairr.</div>
 
-      <form #f="ngForm" (ngSubmit)="onSubmit(f)" novalidate>
-
-        <div class="input-form">
-          <label for="fullName">Full Name</label>
-
-          <div class="input-box"
-              [class.invalid]="fullNameRef.invalid && (fullNameRef.touched || f.submitted) || errorMessage">
-            
-            <img src="assets/icons/signin/user.svg" class="left-icon">
-
-            <input 
-              type="text"
-              placeholder="Enter your full name"
-              id="fullName"
-              name="fullName"
-              [(ngModel)]="model.fullName"
-              #fullNameRef="ngModel"
-              required
-            >
-          </div>
-
-          <div class="error"
-              *ngIf="fullNameRef.invalid && (fullNameRef.touched || f.submitted)">
-            <span *ngIf="fullNameRef.errors?.['required']">Full Name is required.</span>
+      @if (showEmailConfirmDialog) {
+        <div class="state">
+          <span class="state-icon"><f-icon name="mail" [size]="32" /></span>
+          <h2>Confirm your email</h2>
+          <p>We sent a link to <strong>{{ registeredEmail }}</strong>. Open it to activate your account, then sign in.</p>
+          <p class="f-hint">Nothing after a minute? Check spam, or send it again.</p>
+          @if (errorMessage) {
+            <p class="f-alert" role="alert"><f-icon name="info" [size]="16" /> {{ errorMessage }}</p>
+          }
+          <div class="state-actions">
+            <button type="button" class="f-btn f-btn--outline" [disabled]="resending || resent" (click)="resend()">
+              @if (resending) { <span class="f-spin"></span> } @else if (resent) { <f-icon name="check" [size]="15" /> Sent again } @else { Resend email }
+            </button>
+            <a class="f-btn f-btn--primary" routerLink="/signin" [queryParams]="{ email: registeredEmail }">Go to sign in</a>
           </div>
         </div>
+      } @else {
+        <h2>Create your account</h2>
+        <p class="sub">Start sharing your journeys. It takes less than a minute.</p>
 
-        <div class="input-form">
-          <label for="country">Country</label>
+        <form class="form" #f="ngForm" (ngSubmit)="onSubmit(f)" novalidate>
+          <div class="f-field">
+            <label class="f-label" for="fullName">Full name</label>
+            <div class="input">
+              <f-icon name="user" [size]="18" />
+              <input id="fullName" name="fullName" class="f-control" [(ngModel)]="model.fullName" #nameRef="ngModel"
+                required minlength="2" autocomplete="name" placeholder="Your name"
+                [class.is-invalid]="nameRef.invalid && (nameRef.touched || f.submitted)" />
+            </div>
+            @if (nameRef.invalid && (nameRef.touched || f.submitted)) {
+              <span class="f-error">Enter your name (at least 2 characters).</span>
+            }
+          </div>
 
-          <div class="input-box"
-              [class.invalid]="countryRef.invalid && (countryRef.touched || f.submitted) || errorMessage">
+          <div class="f-field">
+            <label class="f-label" for="email">Email</label>
+            <div class="input">
+              <f-icon name="mail" [size]="18" />
+              <input id="email" name="email" type="email" class="f-control" [(ngModel)]="model.email" #emailRef="ngModel"
+                required email autocomplete="email" placeholder="you@example.com"
+                [class.is-invalid]="emailRef.invalid && (emailRef.touched || f.submitted)" />
+            </div>
+            @if (emailRef.invalid && (emailRef.touched || f.submitted)) {
+              <span class="f-error">{{ emailRef.errors?.['required'] ? 'Enter your email.' : 'That doesn’t look like an email address.' }}</span>
+            }
+          </div>
 
-            <div class="custom-select">
-              <select 
-                id="country" 
-                name="country" 
-                [(ngModel)]="model.country"
-                #countryRef="ngModel"
-                required
-                [disabled]="isLoading"
-              >
-                <option value="" disabled selected>Select a country</option>
-                <option value="" *ngFor="let country of countries" [value]="country">{{country}}</option>
+          <div class="row-2">
+            <div class="f-field">
+              <label class="f-label" for="country">Country</label>
+              <select id="country" name="country" class="f-control" [(ngModel)]="model.country" #countryRef="ngModel" required
+                [class.is-invalid]="countryRef.invalid && (countryRef.touched || f.submitted)">
+                <option value="" disabled>Select…</option>
+                @for (c of countries; track c) {
+                  <option [value]="c">{{ c }}</option>
+                }
               </select>
-              <span class="custom-arrow"></span>
+            </div>
+            <div class="f-field">
+              <label class="f-label" for="birthdate">Birthdate</label>
+              <input id="birthdate" name="birthdate" type="date" class="f-control" [(ngModel)]="model.birthdate" #birthRef="ngModel"
+                required [max]="maxBirthdate" [class.is-invalid]="birthRef.invalid && (birthRef.touched || f.submitted)" />
             </div>
           </div>
 
-          <div class="error"
-              *ngIf="countryRef.invalid && (countryRef.touched || f.submitted)">
-            <span *ngIf="countryRef.errors?.['required']">Country is required.</span>
-          </div>
-        </div>
-
-        <div class="input-form">
-          <label for="birthdate">Birthdate</label>
-
-          <div class="input-box"
-              [class.invalid]="birthdateRef.invalid && (birthdateRef.touched || f.submitted) || errorMessage">
-
-            <input 
-              type="date"
-              id="birthdate"
-              name="birthdate"
-              [(ngModel)]="model.birthdate"
-              #birthdateRef="ngModel"
-              required
-              birthdate
-            >
-          </div>
-
-          <div class="error"
-              *ngIf="birthdateRef.invalid && (birthdateRef.touched || f.submitted)">
-            <span *ngIf="birthdateRef.errors?.['required']">Birthdate is required.</span>
-          </div>
-        </div>
-
-        <div class="input-form">
-          <label for="email">Email</label>
-
-          <div class="input-box"
-              [class.invalid]="emailRef.invalid && (emailRef.touched || f.submitted) || errorMessage">
-            
-            <img src="assets/icons/signin/user.svg" class="left-icon">
-
-            <input 
-              type="email"
-              placeholder="Enter your email address"
-              id="email"
-              name="email"
-              [(ngModel)]="model.email"
-              #emailRef="ngModel"
-              required
-              email
-            >
-          </div>
-
-          <div class="error"
-              *ngIf="emailRef.invalid && (emailRef.touched || f.submitted)">
-            <span *ngIf="emailRef.errors?.['required']">Email is required.</span>
-            <span *ngIf="emailRef.errors?.['email']">Invalid email format.</span>
-          </div>
-        </div>
-
-        <div class="input-form">
-          <label for="password">Password</label>
-
-          <div class="input-box"
-              [class.invalid]="passwordRef.invalid && (passwordRef.touched || f.submitted) || errorMessage">
-
-            <img src="assets/icons/signin/key.svg" class="left-icon">
-
-            <input
-              [type]="showPassword ? 'text' : 'password'"
-              name="password"
-              id="password"
-              [(ngModel)]="model.password"
-              #passwordRef="ngModel"
-              placeholder="Password"
-              minlength="6"
-              required
-            >
-
-            <img 
-              [src]="'assets/icons/signin/' + (showPassword ? 'visible.svg' : 'hide.svg')" 
-              class="right-icon" 
-              (click)="showPassword = !showPassword"
-            >
-          </div>
-
-          <div class="password-strength" *ngIf="model.password.length > 0">
-            <div class="strength-bar">
-              <div class="strength-fill" 
-                   [class.weak]="getPasswordStrength() === 'weak'"
-                   [class.medium]="getPasswordStrength() === 'medium'"
-                   [class.strong]="getPasswordStrength() === 'strong'">
+          <div class="f-field">
+            <label class="f-label" for="password">Password</label>
+            <div class="input">
+              <f-icon name="lock" [size]="18" />
+              <input id="password" name="password" class="f-control has-toggle" [type]="showPassword ? 'text' : 'password'"
+                [(ngModel)]="model.password" #pwRef="ngModel" required minlength="6" autocomplete="new-password"
+                placeholder="At least 6 characters" [class.is-invalid]="pwRef.invalid && (pwRef.touched || f.submitted)" />
+              <button type="button" class="toggle" [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'" (click)="showPassword = !showPassword">
+                <f-icon [name]="showPassword ? 'eye-off' : 'eye'" [size]="18" />
+              </button>
+            </div>
+            @if (model.password) {
+              <div class="strength" [class]="'strength strength--' + getPasswordStrength()">
+                <span class="bars"><i></i><i></i><i></i></span>
+                <span>{{ strengthLabel }} password</span>
               </div>
+            }
+          </div>
+
+          <div class="f-field">
+            <label class="f-label" for="confirmPassword">Confirm password</label>
+            <div class="input">
+              <f-icon name="lock" [size]="18" />
+              <input id="confirmPassword" name="confirmPassword" class="f-control has-toggle" [type]="showConfirmPassword ? 'text' : 'password'"
+                [(ngModel)]="model.confirmPassword" #cpRef="ngModel" required autocomplete="new-password" placeholder="Type it again"
+                [class.is-invalid]="checkPasswordMismatch() && (cpRef.touched || f.submitted)" />
+              <button type="button" class="toggle" [attr.aria-label]="showConfirmPassword ? 'Hide password' : 'Show password'" (click)="showConfirmPassword = !showConfirmPassword">
+                <f-icon [name]="showConfirmPassword ? 'eye-off' : 'eye'" [size]="18" />
+              </button>
             </div>
-            <span class="strength-text">
-              {{ getPasswordStrength() === 'weak' ? 'Weak' : getPasswordStrength() === 'medium' ? 'Medium' : 'Strong' }}
-            </span>
+            @if (checkPasswordMismatch() && (cpRef.touched || f.submitted)) {
+              <span class="f-error">The passwords don’t match.</span>
+            } @else if (model.confirmPassword && !checkPasswordMismatch()) {
+              <span class="match"><f-icon name="check" [size]="13" [stroke]="2.6" /> Passwords match</span>
+            }
           </div>
 
-          <div class="error"
-              *ngIf="passwordRef.invalid && (passwordRef.touched || f.submitted)">
-            <span *ngIf="passwordRef.errors?.['required']">Password is required.</span>
-            <span *ngIf="passwordRef.errors?.['minlength']">Minimum 6 characters.</span>
-          </div>
-        </div>
-
-        <div class="input-form">
-          <label for="confirmPassword">Confirm Password</label>
-
-          <div class="input-box"
-              [class.invalid]="checkPasswordMissmatch() && (confirmPasswordRef.touched || f.submitted) || errorMessage">
-
-            <img src="assets/icons/signin/key.svg" class="left-icon">
-
-            <input
-              [type]="showConfirmPassword ? 'text' : 'password'"
-              name="confirmPassword"
-              id="confirmPassword"
-              [(ngModel)]="model.confirmPassword"
-              #confirmPasswordRef="ngModel"
-              placeholder="Password"
-              minlength="6"
-              required
-            >
-
-            <img 
-              [src]="'assets/icons/signin/' + (showConfirmPassword ? 'visible.svg' : 'hide.svg')" 
-              class="right-icon" 
-              (click)="showConfirmPassword = !showConfirmPassword"
-            >
-          </div>
-
-          <div class="error"
-              *ngIf="checkPasswordMissmatch() && (confirmPasswordRef.touched || f.submitted)">
-            <span>The confirm password must match the password.</span>
-          </div>
-        </div>
-
-        <span class="error flx-spcbtwn w-100" *ngIf="errorMessage">{{ errorMessage }}</span>
-
-        <div class="flx-spcbtwn">
-          <label for="policyTerms" class="gp-5 flx-spcbtwn pointer">
-            <input type="checkbox" name="policyTerms" id="policyTerms" [(ngModel)]="checkPolicyTerms">
-            I agree to the <a href="" class="footer-link">Terms</a> & <a href="" class="footer-link">Privacy</a>
+          <label class="terms">
+            <input type="checkbox" name="terms" [(ngModel)]="checkPolicyTerms" />
+            <span>I agree to Flairr’s Terms of Service and Privacy Policy.</span>
           </label>
-          <button id="signin" [disabled]="validateForm()">
-            Sign up
+
+          @if (errorMessage) {
+            <p class="f-alert" role="alert"><f-icon name="info" [size]="16" /> {{ errorMessage }}</p>
+          }
+
+          <button type="submit" class="f-btn f-btn--primary f-btn--lg f-btn--block submit" [disabled]="isLoading || !!validateForm()">
+            @if (isLoading) { <span class="f-spin"></span> Creating your account… } @else { Create account }
           </button>
-        </div>
-      </form>
-      <div class="alternative">
-        <div class="title flx-spcbtwn">
-          <div><hr></div>
-          <span>or register with</span>
-          <div><hr></div>
-        </div>
-        <div class="platforms">
-          <div (click)="onSocialLogin()"><img src="assets/icons/signin/linkedin.svg" alt="linkedin"></div>
-          <div (click)="onSocialLogin()"><img src="assets/icons/signin/google.svg" alt="google"></div>
-          <div (click)="onSocialLogin()"><img src="assets/icons/signin/facebook.svg" alt="facebook"></div>
-          <div (click)="onSocialLogin()"><img src="assets/icons/signin/github.svg" alt="github"></div>
-        </div>
-        <div class="reg-container">
-          <span>Already have an account ?</span>
-          <a routerLink="/signin" class="green-link">Login</a>
-        </div>
-      </div>
+        </form>
 
+        <p class="switch">Already on Flairr? <a class="link" routerLink="/signin">Sign in</a></p>
+      }
     </div>
-    <div class="footer">
-      <p class="terms">By creating an account on Flairr you agree to our <a href="" class="footer-link">Terms of Service</a> and <a href="" class="footer-link">Privacy Policy</a>.</p>
-    </div>
-  </div>
+  </main>
 </div>
-
-<app-email-confirmation-dialog
-  [open]="showEmailConfirmDialog"
-  [title]="'Verify Your Email'"
-  [message]="'Account created successfully! Please check your email to verify your account before logging in.'"
-  [email]="registeredEmail"
-  [confirmLabel]="'Got it!'"
-  (confirm)="onEmailConfirmClose()"
->
-</app-email-confirmation-dialog>
-
-<app-feature-coming-soon-dialog
-  [open]="showFeatureDialog"
-  [title]="'Coming Soon'"
-  [message]="'Social registration is currently in development. Stay tuned for updates!'"
-  [confirmLabel]="'Register Instead'"
-  (confirm)="onFeatureDialogClose()"
->
-</app-feature-coming-soon-dialog>

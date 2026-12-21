@@ -24,12 +24,20 @@
     </button>
 
     @for (j of filtered(); track j.journey_id; let i = $index) {
-      <button type="button" role="option" class="journey" [class.extra]="i >= collapsedCount && !expanded()" [class.is-active]="selectedId === j.journey_id"
-        [attr.aria-selected]="selectedId === j.journey_id" (click)="pick(j)">
-        <span class="dot"><f-icon name="route" [size]="16" /></span>
-        <span class="label">{{ j.journey_name }}</span>
-        <span class="date">{{ formatDate(j.date_creation) }}</span>
-      </button>
+      <div class="journey-row" [class.extra]="i >= collapsedCount && !expanded()">
+        <button type="button" role="option" class="journey" [class.is-active]="selectedId === j.journey_id"
+          [attr.aria-selected]="selectedId === j.journey_id" (click)="pick(j)">
+          <span class="dot"><f-icon name="route" [size]="16" /></span>
+          <span class="label">{{ j.journey_name }}</span>
+          <span class="date">{{ formatDate(j.date_creation) }}</span>
+        </button>
+        @if (isOwn) {
+          <button type="button" class="edit" [attr.aria-label]="'Edit journey ' + j.journey_name" title="Rename or delete"
+            (click)="editJourney.emit(j)">
+            <f-icon name="edit" [size]="15" />
+          </button>
+        }
+      </div>
     }
   </div>
 

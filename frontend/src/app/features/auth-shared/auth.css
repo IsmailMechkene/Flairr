@@ -1,0 +1,176 @@
+/* Shared by the sign-in, sign-up and reset-password pages. */
+.auth {
+  display: grid;
+  grid-template-columns: minmax(420px, 46%) 1fr;
+  min-height: 100dvh;
+  background: var(--paper);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-7) var(--sp-5);
+}
+
+.card {
+  width: min(440px, 100%);
+  padding: var(--sp-7);
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  animation: f-page-in 0.35s var(--ease) both;
+}
+
+.mobile-logo {
+  display: none;
+  margin-bottom: var(--sp-5);
+  font-family: var(--font-logo);
+  font-size: 2.2rem;
+  line-height: 1;
+  color: var(--forest);
+  text-align: center;
+}
+
+.card h2 {
+  font-stretch: var(--heading-stretch);
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  color: var(--forest);
+}
+
+.sub {
+  margin: var(--sp-2) 0 var(--sp-6);
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.form { display: flex; flex-direction: column; }
+.form .f-field + .f-field { margin-top: var(--sp-4); }
+
+.row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-3);
+  margin-top: var(--sp-4);
+}
+
+.row-2 .f-field + .f-field { margin-top: 0; }
+.row-2 + .f-field { margin-top: var(--sp-4); }
+
+/* Input with a leading icon and optional trailing button */
+.input {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input > f-icon {
+  position: absolute;
+  left: 14px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.input .f-control { padding-left: 42px; }
+.input .f-control.has-toggle { padding-right: 46px; }
+
+.toggle {
+  position: absolute;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: var(--muted);
+}
+
+.toggle:hover { background: var(--field); color: var(--ink); }
+
+.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--leaf-ink);
+  font-size: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.label-row .link { font-size: var(--text-xs); }
+
+.submit { margin-top: var(--sp-6); }
+.f-alert { margin-top: var(--sp-4); }
+
+.switch {
+  margin-top: var(--sp-6);
+  padding-top: var(--sp-5);
+  border-top: 1px solid var(--line-soft);
+  color: var(--muted);
+  text-align: center;
+}
+
+.legal {
+  max-width: 440px;
+  margin-top: var(--sp-5);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  text-align: center;
+}
+
+.legal .link { font-size: inherit; font-weight: 600; }
+
+/* "Check your inbox" style states */
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  text-align: center;
+}
+
+.state-icon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin-bottom: var(--sp-3);
+  border-radius: 22px;
+  background: var(--sage-soft);
+  color: var(--leaf-ink);
+  animation: f-pop-in 0.3s var(--ease);
+}
+
+.state p { color: var(--muted); line-height: 1.5; }
+.state strong { color: var(--ink); }
+.state .f-btn { margin-top: var(--sp-4); }
+
+@media (max-width: 980px) {
+  .auth { grid-template-columns: 1fr; }
+  .auth > app-auth-brand { display: none; }
+  .mobile-logo { display: block; }
+}
+
+@media (max-width: 520px) {
+  .panel { justify-content: flex-start; padding: var(--sp-6) var(--sp-3); }
+  .card { padding: var(--sp-6) var(--sp-5); border-radius: var(--radius-panel); }
+  .card h2 { font-size: 1.7rem; }
+  .row-2 { grid-template-columns: 1fr; gap: 0; }
+  .row-2 .f-field + .f-field { margin-top: var(--sp-4); }
+}

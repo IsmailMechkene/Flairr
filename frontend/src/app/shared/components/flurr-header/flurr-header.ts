@@ -18,6 +18,7 @@ import { supabase } from '../../../core/supabase/supabase.client';
 import { UserService } from '../../../core/services/user.service';
 import { NotificationsService } from '../../../core/services/notifications.service';
 import { Icon } from '../../ui/icon';
+import { flairrDialog } from '../../ui/dialog-config';
 
 interface SearchResult {
   kind: 'user' | 'space';
@@ -59,6 +60,7 @@ export class FlurrHeaderComponent implements OnInit {
 
   unread = signal(0);
   menuOpen = signal(false);
+  createOpen = signal(false);
 
   // Search
   query = signal('');
@@ -205,7 +207,35 @@ export class FlurrHeaderComponent implements OnInit {
 
   toggleMenu(ev: Event) {
     ev.stopPropagation();
+    this.createOpen.set(false);
     this.menuOpen.set(!this.menuOpen());
+  }
+
+  toggleCreate(ev: Event) {
+    ev.stopPropagation();
+    this.createOpen.set(!this.createOpen());
+    this.menuOpen.set(false);
+  }
+
+  /** "+" menu: dialogs are loaded on first use. */
+  async create(kind: 'post' | 'journey' | 'space') {
+    this.createOpen.set(false);
+    const [{ MatDialog }, { flairrDialog }] = await Promise.all([
+      import('@angular/material/dialog'),
+      import('../../ui/dialog-config')
+    ]);
+    const dialog = this.injector.get(MatDialog);
+
+    if (kind === 'post') {
+      const { ComposerDialog } = await import('../composer-dialog/composer-dialog');
+      dialog.open(ComposerDialog, flairrDialog(600));
+    } else if (kind === 'journey') {
+      const { JourneyCreationCardDialog } = await import('../journey-creation-card/journey-creation-card');
+      dialog.open(JourneyCreationCardDialog, flairrDialog(460));
+    } else {
+      const { SpaceCreationCardDialog } = await import('../space-creation-card/space-creation-card');
+      dialog.open(SpaceCreationCardDialog, flairrDialog(500));
+    }
   }
 
   @HostListener('document:click', ['$event'])
@@ -214,6 +244,8 @@ export class FlurrHeaderComponent implements OnInit {
     const root = this.host.nativeElement as HTMLElement;
     const searchWrap = root.querySelector('.search');
     const avatarWrap = root.querySelector('.account');
+    const createWrap = root.querySelector('.create');
+    if (createWrap && !createWrap.contains(target)) this.createOpen.set(false);
 
     if (searchWrap && !searchWrap.contains(target)) {
       this.searchOpen.set(false);
@@ -225,6 +257,7 @@ export class FlurrHeaderComponent implements OnInit {
   @HostListener('document:keydown.escape')
   onEscape() {
     this.menuOpen.set(false);
+    this.createOpen.set(false);
   }
 
   /* ================= LOGOUT ================= */
@@ -238,15 +271,13 @@ export class FlurrHeaderComponent implements OnInit {
       import('../logout-dialog/logout-dialog')
     ]);
 
-    const dialogRef = this.injector.get(MatDialog).open(LogoutDialog, {
-      panelClass: 'custom-flurr-creation-dialog'
-    });
+    const dialogRef = this.injector.get(MatDialog).open(LogoutDialog, flairrDialog(400));
 
-    dialogRef.afterClosed().subscribe(ok => {
-      if (ok) {
-        this.auth.logout();
-        this.router.navigate(['/signin']);
-      }
+    dialogRef.afterClosed().subscribe(async ok => {
+      if (!ok) return;
+      await this.auth.logout();
+      // The sign-in page says goodbye instead of looking like an error.
+      this.router.navigate(['/signin'], { queryParams: { bye: 1 } });
     });
   }
 }

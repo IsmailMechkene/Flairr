@@ -29,6 +29,8 @@ export class CommentTree {
   /** Newest first (the card preview) instead of oldest first (the full thread). */
   @Input() newestFirst = false;
   @Output() commentAdded = new EventEmitter<number>();
+  /** A comment at this level was deleted. */
+  @Output() commentRemoved = new EventEmitter<CommentNode>();
 
   readonly fallback = 'assets/images/default-profile-picture.png';
 
@@ -70,6 +72,29 @@ export class CommentTree {
     } finally {
       c.sending = false;
     }
+  }
+
+  isMine(c: CommentNode): boolean {
+    const me = this.userService.currentUser()?.userID;
+    return !!me && !!c.userId && c.userId === me;
+  }
+
+  /** Deletes my comment; its replies go with it (ON DELETE CASCADE). */
+  async deleteComment(c: CommentNode) {
+    if (!c.id || !this.isMine(c)) return;
+    if (!confirm(c.anwsers.length ? 'Delete this comment and its replies?' : 'Delete this comment?')) return;
+
+    const { error } = await supabase.from('comments').delete().eq('comment_id', c.id).eq('user_id', c.userId!);
+    if (error) {
+      this.toast.error('Couldn’t delete the comment.');
+      return;
+    }
+
+    const idx = this.comments.indexOf(c);
+    if (idx !== -1) this.comments.splice(idx, 1);
+    this.commentRemoved.emit(c);
+    this.commentAdded.emit(-(1 + c.replyCount));
+    this.toast.info('Comment deleted.');
   }
 
   onChildAdded(n: number) {

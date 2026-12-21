@@ -6,7 +6,7 @@ type Sheet = 'about' | 'privacy' | 'cookies';
 const SHEETS: Record<Sheet, { title: string; icon: string; body: string[] }> = {
   about: {
     title: 'About Flairr',
-    icon: 'sparkles',
+    icon: 'info',
     body: [
       'Flairr is a small social space for sharing what you are working on, one flurr at a time.',
       'Group your posts into journeys, follow people whose progress you care about, and join spaces built around shared interests.',
@@ -23,7 +23,7 @@ const SHEETS: Record<Sheet, { title: string; icon: string; body: string[] }> = {
   },
   cookies: {
     title: 'Cookies',
-    icon: 'info',
+    icon: 'cookie',
     body: [
       'Flairr keeps your sign-in session in your browser\'s local storage so you stay logged in.',
       'We don\'t use advertising or tracking cookies.',

@@ -17,7 +17,7 @@ type ConfirmMode = 'reject' | 'remove' | 'unfollow';
 
 const EMPTY: Record<number, { icon: string; title: string; text: string }> = {
   0: { icon: 'user-plus', title: 'No follow requests', text: 'When someone asks to follow you, it shows up here.' },
-  1: { icon: 'sparkles', title: 'No suggestions right now', text: 'You’re following everyone we know about. Check back later.' },
+  1: { icon: 'user-search', title: 'No suggestions right now', text: 'You’re following everyone we know about. Check back later.' },
   2: { icon: 'user-check', title: 'No followers yet', text: 'Share posts and join spaces so people can find you.' },
   3: { icon: 'user-heart', title: 'You’re not following anyone', text: 'Follow people to fill your feed with their posts.' }
 };

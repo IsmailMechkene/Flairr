@@ -26,7 +26,7 @@
           <img [src]="thread?.avatar || fallback" alt="" (error)="onImgError($event)" />
           <h3>{{ thread?.name }}</h3>
           <p>This is the start of your conversation. Say hello!</p>
-          <button type="button" class="f-btn f-btn--soft f-btn--sm" (click)="sendLike()">👋 Wave</button>
+          <button type="button" class="f-btn f-btn--soft f-btn--sm" (click)="sendLike()"><f-icon name="hand" [size]="16" /> Say hi</button>
         </div>
       }
 
@@ -43,13 +43,33 @@
               </span>
             }
 
+            @if (r.msg!.from === 'me' && !r.msg!.id.startsWith('tmp-')) {
+              <button type="button" class="unsend" title="Unsend" aria-label="Unsend message" (click)="unsend(r.msg!)">
+                <f-icon name="trash" [size]="14" />
+              </button>
+            }
             <div class="bubble-wrap">
-              @if (isImage(r.msg!.content)) {
+              @if (isPost(r.msg!.content)) {
+                @let sp = sharedPost(r.msg!.content);
+                <a class="shared" [routerLink]="['/flurr', sp.id]">
+                  @if (sp.image) {
+                    <img [src]="sp.image" alt="" loading="lazy" />
+                  }
+                  <span class="shared-body">
+                    <span class="shared-kicker"><f-icon name="share" [size]="12" /> Shared post</span>
+                    <strong>{{ sp.author }}</strong>
+                    @if (sp.excerpt) {
+                      <span class="shared-text">{{ sp.excerpt }}</span>
+                    }
+                    <span class="shared-open">Open post <f-icon name="chevron-right" [size]="13" /></span>
+                  </span>
+                </a>
+              } @else if (isImage(r.msg!.content)) {
                 <button type="button" class="photo" (click)="openImage(imageUrl(r.msg!.content))" aria-label="Open photo">
                   <img [src]="imageUrl(r.msg!.content)" alt="Photo" loading="lazy" />
                 </button>
-              } @else if (r.msg!.content === '👍') {
-                <span class="emoji">👍</span>
+              } @else if (isLike(r.msg!.content)) {
+                <span class="like-msg" aria-label="Like"><f-icon name="thumbs-up" [size]="30" [filled]="true" [stroke]="1.5" /></span>
               } @else {
                 <div class="bubble">{{ r.msg!.content }}</div>
               }
@@ -97,7 +117,7 @@
         <f-icon name="send" [size]="19" />
       </button>
     } @else {
-      <button type="button" class="tool like" aria-label="Send a thumbs up" title="Send 👍" [disabled]="loading" (click)="sendLike()">
+      <button type="button" class="tool like" aria-label="Send a thumbs up" title="Send a like" [disabled]="loading" (click)="sendLike()">
         <f-icon name="thumbs-up" [size]="21" />
       </button>
     }

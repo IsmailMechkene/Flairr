@@ -68,6 +68,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/signup/signup').then(m => m.Signup)
       },
       {
+        path: 'reset-password',
+        loadComponent: () => import('./features/reset-password/reset-password').then(m => m.ResetPassword),
+        title: 'Reset password - Flairr'
+      },
+      {
         path: 'auth/callback',
         loadComponent: () => import('./features/auth-callback/auth-callback').then(m => m.AuthCallbackComponent)
       }

@@ -1,6 +1,7 @@
 import {
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   ElementRef,
   EventEmitter,
   HostListener,
@@ -14,6 +15,10 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { GalleriaModule } from 'primeng/galleria';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ComposerDialog, ComposerData, ComposerResult } from '../../composer-dialog/composer-dialog';
+import { ShareDialog, ShareDialogData } from '../../share-dialog/share-dialog';
+import { flairrDialog } from '../../../ui/dialog-config';
 
 import { CommentPopUp, CommentDialogResult } from '../comment-pop-up/comment-pop-up';
 import { CommentTree } from '../comment-tree/comment-tree';
@@ -55,6 +60,7 @@ export class Post implements OnInit {
   private toast = inject(ToastService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
+  private destroyRef = inject(DestroyRef);
 
   responsiveOptions = [
     { breakpoint: '1024px', numVisible: 5 },
@@ -128,6 +134,14 @@ export class Post implements OnInit {
 
   async ngOnInit(): Promise<void> {
     this.normalizeAuthorFromPayload();
+
+    // The same post can be on several cached pages: keep every copy in step.
+    this.feedEvents.flurrDeleted
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(id => id === this.flurrId && (this.isDeleted = true));
+    this.feedEvents.flurrUpdated.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(u => {
+      if (u.id === this.flurrId && this.post) this.post.content = u.content;
+    });
 
     const tasks: Promise<void>[] = [this.ensureAuthorLoaded(), this.loadPostMedia()];
     if (this.show === 0) tasks.push(this.refreshFollowState());
@@ -418,8 +432,13 @@ export class Post implements OnInit {
   }
 
   onCommentAdded(count: number = 1): void {
-    if (!this.post || count <= 0) return;
-    this.post.commentsCount = (this.post.commentsCount ?? 0) + count;
+    if (!this.post || !count) return;
+    this.post.commentsCount = Math.max(0, (this.post.commentsCount ?? 0) + count);
+
+  }
+
+  onCommentRemoved(node: any) {
+    if (this.post) this.post.comments = (this.post.comments ?? []).filter(c => c !== node);
   }
 
   /* ---------- menu actions ---------- */
@@ -459,17 +478,37 @@ export class Post implements OnInit {
     }
   }
 
-  async share() {
-    const nav = typeof navigator !== 'undefined' ? (navigator as any) : null;
-    if (nav?.share) {
-      try {
-        await nav.share({ title: `${this.post?.author?.name ?? 'A'} post on Flairr`, url: this.postUrl });
-      } catch {
-        /* the user closed the share sheet */
-      }
-    } else {
-      await this.copyLink();
-    }
+  /** Copy link, system share sheet, or send to people in Messages. */
+  share() {
+    if (!this.post) return;
+    this.showMenu = false;
+    const image = this.post.media?.find(m => m.type === 'image')?.url;
+    this.dialog.open(
+      ShareDialog,
+      flairrDialog<ShareDialogData>(480, {
+        id: this.flurrId,
+        author: this.post.author?.name ?? 'Someone',
+        excerpt: this.post.content ?? '',
+        image
+      })
+    );
+  }
+
+  editPost() {
+    if (!this.post || !this.isOwn) return;
+    this.showMenu = false;
+    const p = this.post as any;
+    this.dialog
+      .open<ComposerDialog, ComposerData, ComposerResult>(
+        ComposerDialog,
+        flairrDialog<ComposerData>(600, {
+          edit: { id: this.flurrId, content: p.content ?? '', journeyId: p.journeyId ?? p.journey_id, type: p.type }
+        })
+      )
+      .afterClosed()
+      .subscribe(res => {
+        if (res && this.post) this.post.content = res.content;
+      });
   }
 
   hidePost() {

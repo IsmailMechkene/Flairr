@@ -100,7 +100,7 @@ export class UserService {
         followingCount: user.following.length
       });
 
-      // ⭐ IMPORTANT: Set the signal
+      // IMPORTANT: Set the signal
       this.currentUser.set(user);
       
       console.log('UserService - currentUser signal updated');

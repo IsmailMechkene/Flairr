@@ -17,6 +17,7 @@ import { SiteFooter } from '../../shared/ui/site-footer';
 import { Icon } from '../../shared/ui/icon';
 import { ToastService } from '../../shared/ui/toast';
 import { ItemPanelInfo } from '../../shared/model/item-panel.type';
+import { flairrDialog } from '../../shared/ui/dialog-config';
 
 interface SpaceSummary {
   id: string;
@@ -252,7 +253,7 @@ export class Spaces implements OnInit {
   }
 
   createSpace() {
-    this.dialog.open(SpaceCreationCardDialog, { panelClass: 'custom-journey-creation-dialog' });
+    this.dialog.open(SpaceCreationCardDialog, flairrDialog(500));
   }
 
   setSort(type: SortType) {

@@ -12,4 +12,10 @@ export class FeedEventsService {
   readonly flurrCreated = new Subject<{ type: 'flurr' | 'space'; spaceId?: string }>();
   /** A flurr was deleted. */
   readonly flurrDeleted = new Subject<string>();
+  /** A flurr's text or journey was edited. */
+  readonly flurrUpdated = new Subject<{ id: string; content: string; journeyId: string | null }>();
+  /** Journeys were created, renamed or deleted. */
+  readonly journeysChanged = new Subject<void>();
+  /** A profile or space was edited (name, bio, images). */
+  readonly profileUpdated = new Subject<{ userId?: string; spaceId?: string }>();
 }

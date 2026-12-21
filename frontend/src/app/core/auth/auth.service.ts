@@ -124,7 +124,7 @@ export class AuthService {
     }
 
     try {
-      console.log('🔵 Starting signup process...');
+      console.log('Starting signup process...');
 
       // ÉTAPE 1: Vérifier si l'email existe déjà
       const supabase = getSupabase();
@@ -154,7 +154,7 @@ export class AuthService {
       });
 
       if (authError) {
-        console.error('❌ Auth signup error:', authError);
+        console.error('Auth signup error:', authError);
         throw authError;
       }
 
@@ -162,7 +162,7 @@ export class AuthService {
         throw new Error('Failed to create user - no user returned');
       }
 
-      console.log('✅ Auth user created:', authData.user.id);
+      console.log('Auth user created:', authData.user.id);
 
       // No session means email confirmation is pending. Under RLS we cannot read or
       // write the profile yet; the handle_new_user trigger has already created it.
@@ -192,7 +192,7 @@ export class AuthService {
 
       // ÉTAPE 5: Créer le profil manuellement si nécessaire
       if (!resolvedProfileCheck || resolvedCheckError) {
-        console.warn('⚠️ Profile not found, creating manually...');
+        console.warn('Profile not found, creating manually...');
 
         const profileData: any = {
           user_id: authData.user.id,
@@ -223,7 +223,7 @@ export class AuthService {
               return { data: authData, error: null };
             }
           }
-          console.error('❌ Profile creation error:', {
+          console.error('Profile creation error:', {
             message: profileError.message,
             details: profileError.details,
             hint: profileError.hint,
@@ -233,9 +233,9 @@ export class AuthService {
           throw new Error(`Failed to create user profile: ${profileError.message}`);
         }
 
-        console.log('✅ Profile created manually:', insertedProfile);
+        console.log('Profile created manually:', insertedProfile);
       } else {
-        console.log('✅ Profile already exists (created by trigger)');
+        console.log('Profile already exists (created by trigger)');
       }
 
       // ÉTAPE 6: Mettre à jour les signaux
@@ -245,7 +245,7 @@ export class AuthService {
       return { data: authData, error: null };
 
     } catch (error: any) {
-      console.error('❌ Signup error:', error);
+      console.error('Signup error:', error);
       return { 
         data: null, 
         error: { 

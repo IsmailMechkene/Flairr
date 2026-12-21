@@ -44,7 +44,7 @@ export class ToastService {
       @for (t of toast.toasts(); track t.id) {
         <div class="toast" [class]="'toast toast--' + t.kind">
           <span class="dot">
-            <f-icon [name]="t.kind === 'error' ? 'info' : t.kind === 'success' ? 'check' : 'sparkles'" [size]="16" [stroke]="2.2" />
+            <f-icon [name]="t.kind === 'error' ? 'alert' : t.kind === 'success' ? 'check' : 'info'" [size]="16" [stroke]="2.2" />
           </span>
           <span class="text">{{ t.text }}</span>
           @if (t.action) {

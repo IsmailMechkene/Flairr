@@ -16,6 +16,9 @@
           <time [attr.datetime]="comment.createdAt">{{ comment.createdAt | timeAgo }}</time>
         }
         <button type="button" (click)="toggleReply(comment)">{{ comment.isOpen ? 'Cancel' : 'Reply' }}</button>
+        @if (isMine(comment)) {
+          <button type="button" class="danger" (click)="deleteComment(comment)">Delete</button>
+        }
         @if (comment.anwsers.length > 0) {
           <button type="button" class="toggle" (click)="comment.showReplies = !comment.showReplies">
             <f-icon [name]="comment.showReplies ? 'chevron-down' : 'chevron-right'" [size]="14" [stroke]="2.2" />

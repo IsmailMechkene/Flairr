@@ -6,13 +6,14 @@ import { ItemPanel } from '../item-panel/item-panel';
 import { SpaceCreationCardDialog } from '../space-creation-card/space-creation-card';
 import { Icon } from '../../ui/icon';
 import { Skeleton } from '../../ui/skeleton';
+import { flairrDialog } from '../../ui/dialog-config';
 
 export type SpacesTab = 'feed' | 'discover' | 'mySpaces';
 
 export const SPACES_TABS: { key: SpacesTab; name: string; icon: string }[] = [
   { key: 'feed', name: 'Your feed', icon: 'feed' },
   { key: 'discover', name: 'Discover', icon: 'compass' },
-  { key: 'mySpaces', name: 'My spaces', icon: 'sparkles' }
+  { key: 'mySpaces', name: 'My spaces', icon: 'crown' }
 ];
 
 @Component({
@@ -53,6 +54,6 @@ export class SpacesCard {
   }
 
   openSpaceCreationDialog(): void {
-    this.dialog.open(SpaceCreationCardDialog, { panelClass: 'custom-journey-creation-dialog' });
+    this.dialog.open(SpaceCreationCardDialog, flairrDialog(500));
   }
 }

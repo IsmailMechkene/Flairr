@@ -1,0 +1,82 @@
+<div class="fd">
+  <header class="fd-head">
+    <span class="fd-head-icon"><f-icon name="share" [size]="19" /></span>
+    <h2 class="title-dialog">Share post</h2>
+    <button type="button" class="f-btn f-btn--ghost f-btn--icon f-btn--sm" aria-label="Close" (click)="close()">
+      <f-icon name="x" [size]="20" />
+    </button>
+  </header>
+
+  <div class="fd-body">
+    <article class="preview">
+      @if (data.image) {
+        <img [src]="data.image" alt="" />
+      }
+      <div>
+        <strong>{{ data.author }}</strong>
+        <p>{{ data.excerpt || 'A post on Flairr' }}</p>
+      </div>
+    </article>
+
+    <div class="quick">
+      <div class="link-box">
+        <f-icon name="link" [size]="16" />
+        <input [value]="link" readonly aria-label="Post link" (focus)="$any($event.target).select()" />
+        <button type="button" class="f-btn f-btn--sm" [class.f-btn--soft]="!copied" [class.f-btn--primary]="copied" (click)="copyLink()">
+          @if (copied) { <f-icon name="check" [size]="14" [stroke]="2.6" /> Copied } @else { Copy }
+        </button>
+      </div>
+      @if (canNativeShare) {
+        <button type="button" class="f-btn f-btn--outline f-btn--icon" aria-label="More sharing options" title="More options" (click)="nativeShare()">
+          <f-icon name="more" [size]="18" />
+        </button>
+      }
+    </div>
+
+    <h3 class="section">Send in a message</h3>
+
+    <label class="search">
+      <f-icon name="search" [size]="16" />
+      <span class="sr-only">Search people</span>
+      <input type="search" name="q" [(ngModel)]="query" (input)="onSearch()" placeholder="Search people" autocomplete="off" />
+    </label>
+
+    @if (selected.size) {
+      <div class="chips">
+        @for (p of selected.values(); track p.id) {
+          <button type="button" class="chip" (click)="toggle(p)" [attr.aria-label]="'Remove ' + p.name">
+            <img [src]="p.avatar || fallback" alt="" (error)="onImgError($event)" />
+            {{ p.name.split(' ')[0] }}
+            <f-icon name="x" [size]="12" [stroke]="2.6" />
+          </button>
+        }
+      </div>
+    }
+
+    <div class="people">
+      @if (loading || searching) {
+        <f-skeleton variant="contact" [count]="3" />
+      } @else {
+        @for (p of shown; track p.id) {
+          <button type="button" class="person" [class.is-selected]="selected.has(p.id)" [attr.aria-pressed]="selected.has(p.id)" (click)="toggle(p)">
+            <img [src]="p.avatar || fallback" alt="" (error)="onImgError($event)" />
+            <span>{{ p.name }}</span>
+            <span class="tick"><f-icon name="check" [size]="14" [stroke]="2.8" /></span>
+          </button>
+        } @empty {
+          <p class="empty">{{ query.trim() ? 'No one matches “' + query.trim() + '”.' : 'Follow people to send them posts.' }}</p>
+        }
+      }
+    </div>
+  </div>
+
+  @if (selected.size) {
+    <footer class="fd-foot send-bar">
+      <input class="f-control note" name="note" [(ngModel)]="note" placeholder="Add a message (optional)" autocomplete="off" (keydown.enter)="send()" />
+      <button type="button" class="f-btn f-btn--primary" [disabled]="sending" (click)="send()">
+        @if (sending) { <span class="f-spin"></span> } @else { <f-icon name="send" [size]="16" /> }
+        Send{{ selected.size > 1 ? ' (' + selected.size + ')' : '' }}
+      </button>
+    </footer>
+  }
+</div>

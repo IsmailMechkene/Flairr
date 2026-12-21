@@ -10,6 +10,7 @@ import { supabase } from '../../../../core/supabase/supabase.client';
 import { Icon } from '../../../ui/icon';
 import { Skeleton } from '../../../ui/skeleton';
 import { ToastService } from '../../../ui/toast';
+import { flairrDialog } from '../../../ui/dialog-config';
 
 /**
  * Cover, avatar, name and actions for both people and spaces.
@@ -249,12 +250,9 @@ export class ProfileHeader implements OnChanges {
     const p = this.profile;
     if (!p) return;
 
-    this.dialog.open(EditProfilePopup, {
-      width: '100vw',
-      maxWidth: '700px',
-      maxHeight: '90vh',
-      panelClass: 'edit-profile-dialog',
-      data: {
+    this.dialog.open(
+      EditProfilePopup,
+      flairrDialog(560, {
         fullName: p.full_name ?? p.fullName ?? '',
         bio: p.bio ?? '',
         avatarUrl: p.avatar_img ?? p.avatarImg ?? '',
@@ -263,7 +261,7 @@ export class ProfileHeader implements OnChanges {
         user_id: p.user_id ?? null,
         space_id: p.space_id ?? null,
         space_owner: p.space_owner ?? p.owner_id ?? null
-      }
-    });
+      })
+    );
   }
 }

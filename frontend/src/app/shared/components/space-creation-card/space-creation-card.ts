@@ -1,128 +1,120 @@
-import { Component, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatDialogRef, MatDialogModule, MatDialogTitle, MatDialogContent, MatDialogActions } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
-import { MessageService } from 'primeng/api';
+import { Router } from '@angular/router';
+import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 
+import { supabase } from '../../../core/supabase/supabase.client';
 import { UserService } from '../../../core/services/user.service';
 import { SpacesService } from '../../../core/services/spaces.service';
-import { Space } from '../../model/classes/space';
+import { Icon } from '../../ui/icon';
+import { ToastService } from '../../ui/toast';
 
+const MAX_NAME = 50;
+const MAX_BIO = 280;
+
+/** Create a space: name, description, optional icon; opens it when done. */
 @Component({
   selector: 'app-space-creation-card-dialog',
   standalone: true,
   templateUrl: './space-creation-card-dialog.html',
   styleUrls: ['./space-creation-card.css'],
-  imports: [
-    CommonModule,
-    MatFormFieldModule,
-    MatInputModule,
-    FormsModule,
-    MatButtonModule,
-    MatDialogModule,
-    MatDialogTitle,
-    MatDialogContent,
-    MatDialogActions,
-    MatSelectModule
-  ],
-  providers: [MessageService]
+  imports: [FormsModule, MatDialogModule, Icon]
 })
-export class SpaceCreationCardDialog {
-  private dialogRef = inject(MatDialogRef<SpaceCreationCardDialog>);
-  private messageService = inject(MessageService);
+export class SpaceCreationCardDialog implements AfterViewInit, OnDestroy {
+  private dialogRef = inject(MatDialogRef<SpaceCreationCardDialog, string>);
   private spacesService = inject(SpacesService);
+  private router = inject(Router);
+  private toast = inject(ToastService);
   user = inject(UserService).currentUser;
 
-  model = {
-    selectedPrivacy: 'public',
-    spaceName: '',
-    spaceBio: '',
-    collaborators: ''
-  };
+  @ViewChild('nameInput') nameInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('iconInput') iconInput?: ElementRef<HTMLInputElement>;
 
-  submitted = false;
-  isSubmitting = false;
-  newSpace?: Space;
+  readonly maxName = MAX_NAME;
+  readonly maxBio = MAX_BIO;
 
-  // --- validate collaborator emails ---
-  validateCollaborators(input: string): string[] | null {
-    if (!input) return [];
-    const emails = input.split(',').map(e => e.trim());
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    const invalid = emails.filter(e => !emailRegex.test(e));
-    return invalid.length ? null : emails;
+  name = '';
+  bio = '';
+  iconFile: File | null = null;
+  iconPreview: string | null = null;
+  saving = false;
+  error = '';
+
+  get initial(): string {
+    return (this.name.trim()[0] || 'S').toUpperCase();
   }
 
-  onNoClick() {
-    this.dialogRef.close();
+  get canSave(): boolean {
+    return !!this.name.trim() && this.name.length <= MAX_NAME && this.bio.length <= MAX_BIO && !this.saving;
   }
 
-  async submit() {
-    if (this.isSubmitting) return;
-    this.isSubmitting = true;
+  ngAfterViewInit() {
+    setTimeout(() => this.nameInput?.nativeElement.focus(), 60);
+  }
 
-    const collaborators = this.validateCollaborators(this.model.collaborators);
-    if (collaborators === null) {
-      this.messageService.add({
-        severity: 'error',
-        summary: 'Invalid emails',
-        detail: 'Please enter valid email addresses separated by commas.'
-      });
-      this.isSubmitting = false;
+  ngOnDestroy() {
+    if (this.iconPreview) URL.revokeObjectURL(this.iconPreview);
+  }
+
+  pickIcon() {
+    this.iconInput?.nativeElement.click();
+  }
+
+  onIconChosen(ev: Event) {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) {
+      this.toast.error('Pick an image under 5 MB.');
       return;
     }
+    if (this.iconPreview) URL.revokeObjectURL(this.iconPreview);
+    this.iconFile = file;
+    this.iconPreview = URL.createObjectURL(file);
+  }
 
-    if (!this.model.spaceName || !this.model.spaceBio) {
-      this.messageService.add({
-        severity: 'error',
-        summary: 'Missing fields',
-        detail: 'Space name and bio are required.'
-      });
-      this.isSubmitting = false;
-      return;
-    }
+  /** Space icons live in profile-images, named "<owner uid>-..." per its insert policy. */
+  private async uploadIcon(file: File): Promise<string | null> {
+    const { data } = await supabase.auth.getSession();
+    const uid = data.session?.user?.id;
+    if (!uid) return null;
+    const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+    const path = `spaces/${uid}-space-${Date.now()}.${ext}`;
+    const { error } = await supabase.storage.from('profile-images').upload(path, file, { upsert: false, contentType: file.type });
+    if (error) throw error;
+    return supabase.storage.from('profile-images').getPublicUrl(path).data.publicUrl;
+  }
+
+  async save() {
+    if (!this.canSave) return;
+    this.saving = true;
+    this.error = '';
 
     try {
-      const spaceId = await this.spacesService.insertSpace(this.model.spaceName, this.model.spaceBio);
+      const spaceId: string = await this.spacesService.insertSpace(this.name.trim(), this.bio.trim());
 
-      /*this.newSpace = {
-        space_id: spaceId,
-        space_name: this.model.spaceName,
-        space_bio: this.model.spaceBio,
-        avatar_img: null,
-        cover_img: null,
-        space_owner: this.user()?.id,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      };*/
-
-      this.messageService.add({
-        severity: 'success',
-        summary: 'Space created',
-        detail: `Your space "${this.model.spaceName}" has been created!`
-      });
-
-      // handle collaborators here (optional)
-      if (collaborators.length > 0) {
-        console.log('Collaborators:', collaborators);
-        // send invites logic
+      if (this.iconFile) {
+        try {
+          const url = await this.uploadIcon(this.iconFile);
+          if (url) await supabase.from('spaces').update({ avatar_img: url }).eq('space_id', spaceId);
+        } catch (err) {
+          console.warn('space icon upload failed', err);
+          this.toast.error('The space was created, but its icon didn’t upload.');
+        }
       }
 
-      this.dialogRef.close(this.newSpace);
-
+      this.toast.success(`“${this.name.trim()}” is ready. Invite people to join!`);
+      this.dialogRef.close(spaceId);
+      this.router.navigate(['/spaces', spaceId]);
     } catch (err) {
-      console.error(err);
-      this.messageService.add({
-        severity: 'error',
-        summary: 'Creation failed',
-        detail: 'Could not create space, please try again.'
-      });
-    } finally {
-      this.isSubmitting = false;
+      console.error('create space error', err);
+      this.error = 'The space couldn’t be created. Try again.';
+      this.saving = false;
     }
+  }
+
+  close() {
+    if (!this.saving) this.dialogRef.close();
   }
 }

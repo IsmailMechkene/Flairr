@@ -1,103 +1,111 @@
-import { Component, OnInit } from '@angular/core';
-import { userSignIn } from '../../shared/model/user/usersignin.type';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { Router, RouterLink, ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { UserService } from '../../core/services/user.service';
-import { NgIf } from '@angular/common';
-import { FeatureComingSoonDialog } from '../../shared/components/feature-coming-soon-dialog/feature-coming-soon-dialog';
+import { getSupabase } from '../../core/supabase/supabase.client';
+import { AuthBrand } from '../auth-shared/auth-brand';
+import { Icon } from '../../shared/ui/icon';
+
+type View = 'signin' | 'forgot' | 'sent';
 
 @Component({
   selector: 'app-signin',
   standalone: true,
-  imports: [
-    FormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatButtonModule,
-    NgIf,
-    RouterLink,
-    FeatureComingSoonDialog
-  ],
+  imports: [FormsModule, RouterLink, AuthBrand, Icon],
   templateUrl: './signin.html',
-  styleUrl: './signin.css'
+  styleUrls: ['../auth-shared/auth.css', './signin.css']
 })
-export class Signin {
-  model: userSignIn = {
-    email: '',
-    password: '',
-    rememberMe: false
-  };
+export class Signin implements OnInit {
+  private auth = inject(AuthService);
+  private userService = inject(UserService);
+  private router = inject(Router);
+  private route = inject(ActivatedRoute);
 
+  view: View = 'signin';
+  email = '';
+  password = '';
   showPassword = false;
+  loading = false;
   errorMessage = '';
+  /** Shown after logging out, or after a password reset. */
+  notice = '';
 
-  // Feature coming soon dialog state
-  showFeatureDialog = false;
-
-  constructor(
-    private auth: AuthService,
-    private userService: UserService,
-    private router: Router,
-    private route: ActivatedRoute
-  ) {}
+  ngOnInit() {
+    const q = this.route.snapshot.queryParamMap;
+    if (q.get('bye')) this.notice = 'You’re logged out. See you soon!';
+    if (q.get('reset')) this.notice = 'Password updated. Sign in with your new password.';
+    if (q.get('email')) this.email = q.get('email')!;
+  }
 
   async onSubmit(f: NgForm): Promise<void> {
     this.errorMessage = '';
-    if (f.invalid) return;
+    this.notice = '';
+    if (f.invalid || this.loading) return;
 
+    this.loading = true;
     try {
-      // call AuthService.login(email, password)
-      const res = await this.auth.login(this.model.email, this.model.password);
+      const res: any = await this.auth.login(this.email.trim(), this.password);
 
-      // handle Supabase error
-      if ((res as any).error) {
-        // supabase-js v2 returns { error } or { error, data } depending
-        const err = (res as any).error;
-        if(err?.message == "Email not confirmed") {
-          this.errorMessage = "Please check your email inbox to verify it";
-        }
-        else {
-          this.errorMessage = err?.message ?? 'Login failed';
-        }
-        
+      if (res?.error) {
+        const msg: string = res.error.message ?? '';
+        this.errorMessage = /not confirmed/i.test(msg)
+          ? 'Confirm your email first: we sent you a link when you signed up.'
+          : /invalid login credentials/i.test(msg)
+            ? 'That email and password don’t match. Try again, or reset your password.'
+            : msg || 'Sign-in failed. Try again.';
         return;
       }
 
-      // if sign-in returns a user object, use it; otherwise try to read from AuthService
-      const uid = (res as any)?.data?.user?.id ?? this.auth.getUserId();
-
+      const uid = res?.data?.user?.id ?? this.auth.getUserId();
       if (!uid) {
-        // could be email-confirmation flow (no session yet)
-        this.errorMessage = 'Check your email to confirm your account (if confirmation is required).';
+        this.errorMessage = 'Confirm your email first: we sent you a link when you signed up.';
         return;
       }
 
-      // load profile from users table into the app state
-      const { data, error } = await this.userService.loadUserById(uid);
-      if (error) {
-        console.warn('Could not load profile after login:', error);
-        // still continue: user may not have a profile if you rely on a trigger or expect manual creation
-      }
-
-      // After sign-in, redirect back to the page the user originally requested (if provided)
+      await this.userService.loadUserById(uid);
       const redirectTo = this.route.snapshot.queryParamMap.get('redirectTo') || '/';
-      this.router.navigateByUrl(redirectTo);
+      this.router.navigateByUrl(redirectTo.startsWith('/') ? redirectTo : '/');
     } catch (err: any) {
-      console.error('Unexpected login error', err);
-      this.errorMessage = err?.message ?? 'Unexpected error during login';
+      console.error('login error', err);
+      this.errorMessage = /fetch|network/i.test(err?.message ?? '')
+        ? 'Can’t reach Flairr. Check your connection.'
+        : 'Sign-in failed. Try again.';
+    } finally {
+      this.loading = false;
     }
   }
 
-  // Show feature coming soon dialog
-  onSocialLogin() {
-    this.showFeatureDialog = true;
+  showForgot() {
+    this.view = 'forgot';
+    this.errorMessage = '';
+    this.notice = '';
   }
 
-  onFeatureDialogClose() {
-    this.showFeatureDialog = false;
+  backToSignin() {
+    this.view = 'signin';
+    this.errorMessage = '';
+  }
+
+  /** Emails a reset link; it comes back through /auth/callback to /reset-password. */
+  async sendReset(f: NgForm) {
+    this.errorMessage = '';
+    if (f.invalid || this.loading) return;
+
+    this.loading = true;
+    try {
+      const { error } = await getSupabase().auth.resetPasswordForEmail(this.email.trim(), {
+        redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`
+      });
+      if (error) throw error;
+      this.view = 'sent';
+    } catch (err: any) {
+      console.error('reset error', err);
+      this.errorMessage = /rate limit/i.test(err?.message ?? '')
+        ? 'Too many attempts. Wait a minute, then try again.'
+        : 'We couldn’t send the email. Check the address and try again.';
+    } finally {
+      this.loading = false;
+    }
   }
 }
