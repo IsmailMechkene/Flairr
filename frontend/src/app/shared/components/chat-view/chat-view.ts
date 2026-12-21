@@ -1,52 +1,88 @@
 import {
+  AfterViewChecked,
+  ChangeDetectorRef,
   Component,
+  ElementRef,
+  EventEmitter,
   Input,
   OnChanges,
-  SimpleChanges,
   OnDestroy,
+  Output,
+  SimpleChanges,
   ViewChild,
-  ElementRef,
-  AfterViewChecked,
-  ChangeDetectorRef
+  inject
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 
 import { MessagingService } from '../../../core/services/messaging.service';
+import { UserService } from '../../../core/services/user.service';
 import { Contact, Message } from '../../model/messaging.models';
+import { IMAGE_PREFIX, imageUrl, isImageMessage } from '../../utils/message-content';
+import { Icon } from '../../ui/icon';
+import { Skeleton } from '../../ui/skeleton';
+import { ToastService } from '../../ui/toast';
+
+interface Row {
+  kind: 'day' | 'msg';
+  key: string;
+  label?: string;
+  msg?: Message;
+  /** First / last of a run of messages from the same sender. */
+  first?: boolean;
+  last?: boolean;
+}
+
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 
 @Component({
   selector: 'app-chat-view',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule, DatePipe, RouterLink, Icon, Skeleton],
   templateUrl: './chat-view.html',
   styleUrls: ['./chat-view.css']
 })
 export class ChatView implements OnChanges, AfterViewChecked, OnDestroy {
+  private messaging = inject(MessagingService);
+  private userService = inject(UserService);
+  private toast = inject(ToastService);
+  private cdr = inject(ChangeDetectorRef);
 
   @Input() thread: Contact | null = null;
+  @Output() back = new EventEmitter<void>();
+  @Output() sent = new EventEmitter<{ conversationId: string; content: string; at: string }>();
 
-  displayThread: Contact | null = null;
+  @ViewChild('scrollContainer') scrollContainer?: ElementRef<HTMLDivElement>;
+  @ViewChild('fileInput') fileInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('composer') composer?: ElementRef<HTMLTextAreaElement>;
+
+  readonly fallback = 'assets/images/default-profile-picture.png';
+  readonly isImage = isImageMessage;
+  readonly imageUrl = imageUrl;
+
   messages: Message[] = [];
+  rows: Row[] = [];
   text = '';
-  loadingThreadHeader = true;
+  loading = true;
+  uploading = false;
+  preview: string | null = null;
 
   private convId?: string;
   private sub: Subscription | null = null;
   private shouldScrollToBottom = false;
+  private loadSeq = 0;
 
-  @ViewChild('scrollContainer') scrollContainer!: ElementRef<HTMLDivElement>;
-
-  constructor(
-    private messaging: MessagingService,
-    private cdr: ChangeDetectorRef
-  ) { }
+  get myAvatar(): string {
+    return this.userService.currentUser()?.avatarImg || this.fallback;
+  }
 
   ngOnChanges(changes: SimpleChanges) {
-    if (changes['thread']) {
-      this.loadForThread();
-    }
+    const prev = changes['thread']?.previousValue as Contact | null;
+    const next = changes['thread']?.currentValue as Contact | null;
+    // Same conversation re-emitted (e.g. unread reset): don't reload.
+    if (changes['thread'] && prev?.conversationId !== next?.conversationId) this.loadForThread();
   }
 
   ngAfterViewChecked() {
@@ -56,160 +92,200 @@ export class ChatView implements OnChanges, AfterViewChecked, OnDestroy {
     }
   }
 
-  private scrollToBottom() {
-    if (!this.scrollContainer?.nativeElement) return;
+  ngOnDestroy() {
+    this.sub?.unsubscribe();
+  }
 
-    const el = this.scrollContainer.nativeElement;
-    el.scrollTop = el.scrollHeight;
+  private scrollToBottom(smooth = false) {
+    const el = this.scrollContainer?.nativeElement;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
   }
 
   async loadForThread() {
-    if (!this.thread) {
-      this.messages = [];
-      return;
+    this.sub?.unsubscribe();
+    this.sub = null;
+    this.messages = [];
+    this.rows = [];
+    this.text = '';
+    if (!this.thread) return;
+
+    const seq = ++this.loadSeq;
+    this.loading = true;
+
+    try {
+      this.convId = this.thread.conversationId ?? (await this.messaging.findOrCreateConversation(this.thread.id));
+      const msgs = await this.messaging.fetchMessages(this.convId, 200);
+      if (seq !== this.loadSeq) return;
+
+      this.messages = msgs;
+      this.rebuild();
+      this.shouldScrollToBottom = true;
+      this.messaging.markConversationAsRead(this.convId).catch(() => {});
+
+      this.sub = this.messaging.observeMessages(this.convId).subscribe(m => this.handleIncomingMessage(m));
+    } catch (err) {
+      console.error('chat load error', err);
+      this.toast.error('This conversation didn’t load.');
+    } finally {
+      if (seq === this.loadSeq) this.loading = false;
+      setTimeout(() => this.composer?.nativeElement.focus());
     }
+  }
 
-    if (this.sub) {
-      this.sub.unsubscribe();
-      this.sub = null;
-    }
+  private handleIncomingMessage(m: Message) {
+    if (this.messages.some(x => x.id === m.id)) return;
+    // Our own message echoed back by realtime: the optimistic copy is already shown.
+    if (m.from === 'me' && this.messages.some(x => x.id.startsWith('tmp-') && x.content === m.content)) return;
 
-    this.convId = (this.thread as any).conversationId;
+    this.messages = [...this.messages, m];
+    this.rebuild();
+    if (m.from === 'them' && this.convId) this.messaging.markConversationAsRead(this.convId).catch(() => {});
 
-    if (!this.convId) {
-      this.convId = await this.messaging.findOrCreateConversation(this.thread.id);
-      (this.thread as any).conversationId = this.convId;
-    }
+    const el = this.scrollContainer?.nativeElement;
+    const nearBottom = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 160;
+    if (nearBottom) this.shouldScrollToBottom = true;
+    this.cdr.detectChanges();
+  }
 
-    this.displayThread = this.thread;
-    this.loadingThreadHeader = false;
+  /** Day separators, and grouping of consecutive messages from one sender. */
+  private rebuild() {
+    const rows: Row[] = [];
+    let lastDay = '';
+    const msgs = this.messages;
 
-    this.messages = await this.messaging.fetchMessages(this.convId, 200);
-    await this.messaging.markConversationAsRead(this.convId);
-    this.shouldScrollToBottom = true;
+    msgs.forEach((m, i) => {
+      const d = new Date(m.created_at ?? Date.now());
+      const day = d.toDateString();
+      if (day !== lastDay) {
+        rows.push({ kind: 'day', key: 'day-' + day, label: this.dayLabel(d) });
+        lastDay = day;
+      }
 
-    this.sub = this.messaging.observeMessages(this.convId).subscribe(m => {
-      this.handleIncomingMessage(m);
+      const prev = msgs[i - 1];
+      const next = msgs[i + 1];
+      const sameAs = (o?: Message) =>
+        !!o &&
+        o.from === m.from &&
+        new Date(o.created_at ?? 0).toDateString() === day &&
+        Math.abs(new Date(o.created_at ?? 0).getTime() - d.getTime()) < 5 * 60_000;
+
+      rows.push({ kind: 'msg', key: m.id, msg: m, first: !sameAs(prev), last: !sameAs(next) });
+    });
+
+    this.rows = rows;
+  }
+
+  private dayLabel(d: Date): string {
+    const today = new Date();
+    const yesterday = new Date();
+    yesterday.setDate(today.getDate() - 1);
+    if (d.toDateString() === today.toDateString()) return 'Today';
+    if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
+    return d.toLocaleDateString(undefined, {
+      weekday: 'long',
+      month: 'short',
+      day: 'numeric',
+      year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric'
     });
   }
 
-  private async handleIncomingMessage(m: Message) {
-    const exists = this.messages.find(x => x.id === m.id);
-    if (exists) return;
+  /* ---------- sending ---------- */
 
-    this.messages.push(m);
-
-    if (m.from === 'them' && this.convId) {
-      await this.messaging.markConversationAsRead(this.convId);
+  onComposerKeydown(e: KeyboardEvent) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      this.send();
     }
-
-    this.shouldScrollToBottom = true;
-    this.cdr.detectChanges();
   }
 
-  trackByMsg(_: number, m: Message) {
-    return m.id;
+  send() {
+    const payload = this.text.trim();
+    if (!payload) return;
+    this.text = '';
+    this.deliver(payload);
   }
 
-  async sendLike() {
+  sendLike() {
+    this.deliver('👍');
+  }
+
+  private async deliver(content: string) {
     if (!this.thread) return;
 
-    const payload = '👍';
-
-    // Optimistic message
-    const tempId = `tmp-like-${Date.now()}`;
+    const tempId = `tmp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const temp: Message = {
       id: tempId,
-      content: payload,
+      content,
       created_at: new Date().toISOString(),
       from: 'me',
-      avatar: 'assets/images/profile-picture-test.webp',
+      avatar: this.myAvatar,
       authorName: 'You',
-      conversation_id: this.convId!,
+      conversation_id: this.convId,
       authorId: ''
     };
 
-    // Show instantly
-    this.messages.push(temp);
+    this.messages = [...this.messages, temp];
+    this.rebuild();
     this.shouldScrollToBottom = true;
-    this.cdr.detectChanges();
 
     try {
-      // Ensure conversation exists
-      if (!this.convId) {
-        this.convId = await this.messaging.findOrCreateConversation(this.thread.id);
-        (this.thread as any).conversationId = this.convId;
-        temp.conversation_id = this.convId;
-      }
-
-      // Send 👍 as a normal message
-      const saved = await this.messaging.sendMessage(this.convId!, payload);
-
-      // Replace optimistic message
-      const idx = this.messages.findIndex(m => m.id === tempId);
-      if (idx !== -1) {
-        this.messages[idx] = saved;
-        this.cdr.detectChanges();
-      }
-
+      if (!this.convId) this.convId = await this.messaging.findOrCreateConversation(this.thread.id);
+      const saved = await this.messaging.sendMessage(this.convId, content);
+      // Realtime may already have added it; keep one copy.
+      this.messages = this.messages.filter(m => m.id !== saved.id).map(m => (m.id === tempId ? saved : m));
+      this.rebuild();
+      this.sent.emit({ conversationId: this.convId, content, at: saved.created_at ?? temp.created_at! });
     } catch (err) {
-      console.error('❌ Like send failed', err);
-
-      // Rollback optimistic UI
+      console.error('send error', err);
       this.messages = this.messages.filter(m => m.id !== tempId);
-      this.cdr.detectChanges();
+      this.rebuild();
+      if (!isImageMessage(content) && content !== '👍') this.text = content;
+      this.toast.error('Message not sent. Try again.');
     }
   }
 
+  /* ---------- photos ---------- */
 
-  async send() {
-    const payload = this.text?.trim();
-    if (!payload || !this.thread) return;
+  pickImage() {
+    this.fileInput?.nativeElement.click();
+  }
 
-    if (!this.convId) {
-      try {
-        this.convId = (this.thread as any).conversationId;
-        if (!this.convId) {
-          this.convId = await this.messaging.findOrCreateConversation(this.thread.id);
-          (this.thread as any).conversationId = this.convId;
-        }
-      } catch (err) {
-        console.error('Failed to ensure conversation before send', err);
-        return;
-      }
+  async onFileChosen(ev: Event) {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      this.toast.error('Only photos can be sent for now.');
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      this.toast.error('That photo is over 8 MB.');
+      return;
     }
 
-    const tempId = `tmp-${Date.now()}`;
-    const temp: Message = {
-      id: tempId,
-      content: payload,
-      created_at: new Date().toISOString(),
-      from: 'me',
-      avatar: 'assets/images/profile-picture-test.webp',
-      authorName: 'You',
-      conversation_id: this.convId!,
-      authorId: ''
-    };
-
-    this.messages.push(temp);
-    this.text = '';
+    this.uploading = true;
+    this.preview = URL.createObjectURL(file);
     this.shouldScrollToBottom = true;
-    this.cdr.detectChanges();
-
     try {
-      const saved = await this.messaging.sendMessage(this.convId!, payload);
-      const idx = this.messages.findIndex(m => m.id === tempId);
-      if (idx !== -1) this.messages[idx] = saved;
-      this.cdr.detectChanges();
-    } catch {
-      this.messages = this.messages.filter(m => m.id !== tempId);
-      this.text = payload;
-      this.cdr.detectChanges();
+      const url = await this.messaging.uploadChatImage(file);
+      await this.deliver(IMAGE_PREFIX + url);
+    } catch (err) {
+      console.error('upload error', err);
+      this.toast.error('The photo couldn’t be uploaded.');
+    } finally {
+      if (this.preview) URL.revokeObjectURL(this.preview);
+      this.preview = null;
+      this.uploading = false;
     }
   }
 
-  ngOnDestroy() {
-    if (this.sub) this.sub.unsubscribe();
+  openImage(url: string) {
+    window.open(url, '_blank', 'noopener');
+  }
+
+  onImgError(ev: Event) {
+    (ev.target as HTMLImageElement).src = this.fallback;
   }
 }
-

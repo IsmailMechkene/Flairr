@@ -1,69 +1,33 @@
-<!-- messages.html - UPDATED VERSION -->
-<div class="layout">
-  <!-- contacts list emits openThread AND newMessage -->
-  <app-contacts-list 
-    [contacts]="contacts" 
+<div class="messages-page" [class.has-thread]="!!selectedThread">
+  <app-contacts-list
+    class="pane pane--list"
+    [contacts]="contacts"
+    [loading]="loading"
+    [selectedId]="selectedThread?.conversationId ?? null"
     (openThread)="openConversation($event)"
-    (newMessage)="openNewMessageDialog()">
-  </app-contacts-list>
+    (newMessage)="openNewMessageDialog()"
+  />
 
-  <!-- render chat view only when a thread/contact is selected -->
-  <ng-container *ngIf="selectedThread; else placeholder">
-    <!-- pass the selected thread/contact to ChatView -->
-    <app-chat-view
-      [thread]="selectedThread"
-    ></app-chat-view>
-  </ng-container>
-
-  <ng-template #placeholder>
-    <div class="chat-placeholder" role="region" aria-label="No conversation selected">
-      <div class="placeholder-card">
-        <div class="placeholder-illustration" aria-hidden="true">
-          <!-- simple decorative circle + chat icon (no external assets required) -->
-          <svg
-            width="84"
-            height="84"
-            viewBox="0 0 24 24"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            class="ph"
-          >
-            <rect x="1" y="1" width="22" height="16" rx="3" fill="#F1F6EB" />
-            <path
-              d="M4 6h12M4 10h8"
-              stroke="#609966"
-              stroke-width="1.2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-            <circle cx="18" cy="6" r="3" fill="#609966" />
-          </svg>
+  <section class="pane pane--chat">
+    @if (selectedThread) {
+      <app-chat-view [thread]="selectedThread" (back)="closeThread()" (sent)="onSent($event)" />
+    } @else {
+      <div class="placeholder">
+        <div class="art" aria-hidden="true">
+          <span class="bubble b1"></span>
+          <span class="bubble b2"></span>
+          <span class="bubble b3"><f-icon name="message" [size]="30" /></span>
         </div>
-
-        <div class="placeholder-body">
-          <h3>Start a conversation</h3>
-          <p>
-            Pick a conversation on the left, or start a new one.
-          </p>
-
-          <div class="placeholder-actions">
-            <button class="btn-secondary" type="button" (click)="openNewMessageDialog()">
-              New message
-            </button>
-          </div>
-        </div>
+        <h2 class="title-dialog">Your messages</h2>
+        <p>Pick a conversation, or start a new one with someone you follow.</p>
+        <button type="button" class="f-btn f-btn--primary" (click)="openNewMessageDialog()">
+          <f-icon name="edit" [size]="17" /> New message
+        </button>
       </div>
-    </div>
-  </ng-template>
+    }
+  </section>
 </div>
 
-<div class="loading-screen" *ngIf="loading">
-  <h2>F</h2>
-</div>
-
-<!-- New Message Dialog -->
-<app-new-message-dialog
-  *ngIf="showNewMessageDialog"
-  (userSelected)="onUserSelected($event)"
-  (closed)="closeNewMessageDialog()"
-></app-new-message-dialog>
+@if (showNewMessageDialog) {
+  <app-new-message-dialog (userSelected)="onUserSelected($event)" (closed)="closeNewMessageDialog()" />
+}

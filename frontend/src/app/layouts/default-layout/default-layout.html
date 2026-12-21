@@ -1,5 +1,9 @@
 <!-- Layout with header -->
+@if (navigating()) {
+  <div class="route-progress" [class.is-done]="finishing()" role="progressbar" aria-label="Loading page"></div>
+}
 <app-flurr-header></app-flurr-header>
 <main id="app-main">
-    <router-outlet></router-outlet>
+  <router-outlet></router-outlet>
 </main>
+<f-toast-host />

@@ -1,55 +1,60 @@
-* {
-    margin: 0;
-    padding: 0;
+:host {
+  display: block;
 }
 
-.container {
-    background-color: #fff;
-    max-width: 400px;
-    padding: 26px 33px;
-    border-radius: var(--radius-panel);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+.panel {
+  padding: var(--sp-5);
 }
 
 header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-
-header h3 {
-    font-family: var(--font-text);
-    font-stretch: var(--heading-stretch);
-    font-size: var(--title-panel);
-    font-weight: 700;
-    color: var(--forest);
-    letter-spacing: -0.005em;
-    line-height: 1.2;
-    margin: 0;
-}
-
-#no-items-message {
-    font-size: 1em;
-    color: var(--muted);
-    font-weight: 400;
-    margin: 50px 0;
-    text-align: center;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
 }
 
 header a {
-    text-decoration: none;
-    color: var(--muted);
-    font-weight: 500;
-    font-size: 0.9em;
-    border-radius: 9999px;
-    padding: 7px 10px;
-    cursor: pointer;
-    transition: background-color .2s ease;
-    user-select: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 8px 4px 10px;
+  margin-right: -8px;
+  border-radius: var(--radius-pill);
+  color: var(--leaf-ink);
+  font-size: var(--text-small);
+  font-weight: 650;
+  text-decoration: none;
+  transition: background-color 0.18s;
 }
 
-header a:hover {
-    color: var(--ink);
-    background-color: rgba(0, 0, 0, 0.1);
+header a:hover { background: var(--sage-soft); }
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
+.empty {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  border-radius: var(--radius-item);
+  background: var(--field);
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: 1.4;
+}
+
+.empty-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--leaf-ink);
+}

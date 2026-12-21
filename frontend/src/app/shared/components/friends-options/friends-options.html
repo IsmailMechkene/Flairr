@@ -1,23 +1,15 @@
-<link href="https://fonts.googleapis.com/css2?family=Pacifico&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://use.typekit.net/tjl8ldc.css">
-
-<div class="container">
-  <div class="container-header">
-    <span>Friends</span>
+<nav class="card f-card" aria-label="Friends">
+  <h2 class="title-panel">Friends</h2>
+  <div class="tabs" role="tablist">
+    @for (t of tabs; track t.key) {
+      <button type="button" role="tab" class="tab" [class.is-active]="t.key === active" [attr.aria-selected]="t.key === active"
+        (click)="select(t)">
+        <span class="tab-icon"><f-icon [name]="t.icon" [size]="19" /></span>
+        <span class="tab-name">{{ t.name }}</span>
+        @if (counts[t.key]) {
+          <span class="tab-count" [class.is-alert]="t.key === 0">{{ counts[t.key] > 99 ? '99+' : counts[t.key] }}</span>
+        }
+      </button>
+    }
   </div>
-
-  <div class="spaces-types">
-    <a *ngFor="let f of friendsOpTypes"
-       (click)="setActivefriendsOpTypes(f.key)"
-       [class.active]="f.key === activefriendsOpTypesKey">
-      
-      <div class="icon-wrap" [class.active]="f.key === activefriendsOpTypesKey">
-        <div [innerHTML]="getIconSvg(f.icon, f.key === activefriendsOpTypesKey)" style="width: fit-content;"></div>
-      </div>
-      
-      <span>{{ f.name }}</span>
-
-      <div class="active-indicator" *ngIf="f.key === activefriendsOpTypesKey"></div>
-    </a>
-  </div>
-</div>
+</nav>

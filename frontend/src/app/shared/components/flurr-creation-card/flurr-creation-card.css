@@ -1,40 +1,83 @@
-.flurr-creation-trigger-card {
-    max-width: 600px;
-    width: calc(100vw - 35px);
-    height: 70px;
-    border-radius: var(--radius-panel);
-    padding: 5px 20px;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-    background-color: #fff;
-    display: flex;
-    flex-direction: row;
-    gap: 20px;
-    align-items: center;
-    transition: box-shadow 0.3s ease, background-color 0.2s ease;
+/* ---------- Composer trigger (top of feeds) ---------- */
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  width: 100%;
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--surface);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-sm);
 }
 
-.flurr-container{
-    position:relative;
-    flex: 1;
+.composer-top {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
 }
 
-#flurr-post-creation-input {
-    width:100%;
-    height: 75%;
-    padding:10px 40px 10px 16px;
-    border-radius: var(--radius-pill);
-    border: 1px solid var(--line);
-    background-color: var(--field);
-    color: var(--muted);
-    font-size: .95rem;
-    text-align: left;
-    cursor: pointer;
-    transition: border-color .15s ease, background-color .15s ease;
+.composer-avatar { line-height: 0; flex-shrink: 0; }
+
+.composer-avatar img {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--field);
 }
 
-#flurr-post-creation-input:hover {
-    background-color: var(--surface);
-    border-color: var(--sage);
+.composer-input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0 var(--sp-5);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--field);
+  color: var(--muted);
+  font-size: 0.98rem;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: border-color 0.18s, background-color 0.18s;
+}
+
+.composer-input:hover { background: var(--surface); border-color: var(--sage); }
+
+.composer-tools {
+  display: flex;
+  gap: var(--sp-1);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--line-soft);
+}
+
+.composer-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  gap: var(--sp-2);
+  height: 38px;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 650;
+  transition: background-color 0.18s, color 0.18s;
+}
+
+.composer-tool:hover { background: var(--field); color: var(--ink); }
+.composer-tool .tint-photo { color: #4f8cc9; }
+.composer-tool .tint-journey { color: var(--leaf-ink); }
+.composer-tool .tint-mood { color: #d39a2c; }
+
+@media (max-width: 640px) {
+  .composer { padding: var(--sp-3) var(--sp-4); border-radius: var(--radius-item); }
+  .composer-avatar img { width: 38px; height: 38px; }
+  .composer-input { height: 42px; font-size: 0.94rem; }
+  .composer-tool span { display: none; }
 }
 
 .header-dialog {
@@ -77,14 +120,6 @@
     border-radius: 9999px;
 }
 
-#avatar {
-    width: 35px;
-    height: 35px;
-}
-
-#avatar:hover {
-    cursor: pointer;
-}
 
 .user-info img {
     width: 100%;

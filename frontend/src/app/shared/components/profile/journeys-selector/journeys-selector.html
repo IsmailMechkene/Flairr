@@ -1,36 +1,48 @@
-<div class="container">
-    <header>
-    <h3>Journeys</h3>
-    <select name="Year" id="year-selector" (change)="onYearSelected($event)">
-        <option value="0" disabled>Year</option>
-        <option *ngFor="let year of years()" [value]="year" [selected]="selectedYear() === year">{{ year }}</option>
-    </select>
-    </header>
-    <main>
-        <h4 *ngIf="journeys().length == 0" id="no-items-message">
-            You don't have any journeys yet.
-        </h4>
-        <div id="journeys-container">
-            <ul *ngIf="!expandedList">
-                <li 
-                    *ngFor="let journey of lastJourneys(); let i = index"
-                    (click)="selectJourney(i)"
-                    [class.selected]="selectedJourney === i">{{ journey }}
-                </li>
-            </ul>
-            <ul *ngIf="expandedList">
-                <li 
-                    *ngFor="let journey of filteredJourneys(); let i = index"
-                    (click)="selectJourney(i)"
-                    [class.selected]="selectedJourney === i">{{ journey.journey_name }}
-                </li>
-            </ul>
-        </div>
-    </main>
-    <footer>
-        <a  id="see-more"
-            *ngIf="filteredJourneys().length > 5"
-            (click)="expandedList = !expandedList">{{expandedList? 'Show less': 'Show more'}}
-        </a>
-    </footer>
-</div>
+<section class="card f-card">
+  <header class="head">
+    <h2 class="title-panel">Journeys</h2>
+    @if (isOwn) {
+      <button type="button" class="f-btn f-btn--soft f-btn--sm" (click)="createJourney.emit()">
+        <f-icon name="plus" [size]="15" [stroke]="2.4" /> New
+      </button>
+    }
+  </header>
+
+  @if (years().length > 1) {
+    <div class="years" role="toolbar" aria-label="Filter by year">
+      <button type="button" class="year" [class.is-active]="!selectedYear()" (click)="setYear(null)">All</button>
+      @for (y of years(); track y) {
+        <button type="button" class="year" [class.is-active]="selectedYear() === y" (click)="setYear(y)">{{ y }}</button>
+      }
+    </div>
+  }
+
+  <div class="list" role="listbox" aria-label="Journeys">
+    <button type="button" role="option" class="journey" [class.is-active]="!selectedId" [attr.aria-selected]="!selectedId" (click)="pick(null)">
+      <span class="dot"><f-icon name="feed" [size]="16" /></span>
+      <span class="label">All posts</span>
+    </button>
+
+    @for (j of filtered(); track j.journey_id; let i = $index) {
+      <button type="button" role="option" class="journey" [class.extra]="i >= collapsedCount && !expanded()" [class.is-active]="selectedId === j.journey_id"
+        [attr.aria-selected]="selectedId === j.journey_id" (click)="pick(j)">
+        <span class="dot"><f-icon name="route" [size]="16" /></span>
+        <span class="label">{{ j.journey_name }}</span>
+        <span class="date">{{ formatDate(j.date_creation) }}</span>
+      </button>
+    }
+  </div>
+
+  @if (!journeyInput.length) {
+    <p class="empty">
+      {{ isOwn ? 'Journeys group your posts into a story. Start one to track a project or goal.' : 'No journeys yet.' }}
+    </p>
+  }
+
+  @if (filtered().length > collapsedCount) {
+    <button type="button" class="more" (click)="expanded.set(!expanded())">
+      {{ expanded() ? 'Show less' : 'Show all ' + filtered().length }}
+      <f-icon name="chevron-down" [size]="15" [class.flip]="expanded()" />
+    </button>
+  }
+</section>

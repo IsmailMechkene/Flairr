@@ -1,53 +1,54 @@
-<div class="container">
-    @for (notif of filteredNotifications(); track notif.id) {
-        <div 
-            class="notif-container" 
-            [class.unread]="notif.status === 'unread'"
-            [class.read]="notif.status === 'read'"
-            (click)="onNotificationClick(notif)"
-            style="cursor: pointer;">
-            <div class="left">
-                <div class="dot-status"></div>
-                <div class="image-section">
-                    <img 
-                        class="profile-img" 
-                        [src]="notif.profileUrl || 'assets/images/default-profile-picture.png'" 
-                        alt="profile_image">
-                    <img 
-                        class="icon-img" 
-                        [src]="notif.iconUrl" 
-                        alt="icon_img">
-                </div>
-            </div>
-            <div class="right">
-                <span>
-                    <span class="Name">{{notif.name}} </span>
-                    <span>{{notif.action}}</span>
-                </span>
-                <span>
-                    <span class="notif-right-container">
-                        <span>{{getTimeAgo(notif.date)}}</span>
-                        <img 
-                            src="assets/icons/general-icons/three-dots-menu.svg" 
-                            alt="menu_icon"
-                            style="cursor: pointer;"
-                            (click)="openOptions($event, notif.id)">
-                        <!-- ✅ Only show menu for THIS notification -->
-                        <div class="avatar-menu" 
-                             *ngIf="isMenuOpen(notif.id)" 
-                             role="menu" 
-                             (click)="$event.stopPropagation()">
-                            <a role="menuitem" (click)="deleteNotification($event, notif.id)">Delete</a>
-                        </div>
-                    </span>
-                </span>
-            </div>
-        </div>
-    }
-    
-    @if (filteredNotifications().length === 0) {
-        <div class="empty-filtered-state">
-            <p>No {{ currentFilter() }} notifications</p>
-        </div>
-    }
-</div>
+@for (g of groups(); track g.label) {
+  <section class="group">
+    <h2 class="group-label">{{ g.label }}</h2>
+    <ul class="list">
+      @for (n of g.items; track n.id) {
+        <li class="item" [class.is-unread]="n.status === 'unread'" role="button" tabindex="0"
+          (click)="onNotificationClick(n)" (keydown.enter)="onNotificationClick(n)">
+          <button type="button" class="media" [attr.aria-label]="'Open ' + n.name + '’s profile'" (click)="openProfile($event, n)">
+            <img [src]="n.profileUrl || fallback" alt="" (error)="onImgError($event)" />
+            <span class="badge" [class]="'badge badge--' + icon(n)">
+              <f-icon [name]="icon(n)" [size]="11" [stroke]="2.4" [filled]="icon(n) === 'heart'" />
+            </span>
+          </button>
+
+          <div class="text">
+            <p><strong>{{ n.name }}</strong> {{ n.action }}</p>
+            <time [attr.datetime]="n.date">{{ n.date | timeAgo }}</time>
+          </div>
+
+          @if (n.status === 'unread') {
+            <span class="dot" aria-label="Unread"></span>
+          }
+
+          <div class="menu-wrap">
+            <button type="button" class="more" aria-label="Notification options" aria-haspopup="menu"
+              [attr.aria-expanded]="openMenuId() === n.id" (click)="toggleMenu($event, n.id)">
+              <f-icon name="more" [size]="18" />
+            </button>
+            @if (openMenuId() === n.id) {
+              <div class="f-menu" role="menu" (click)="$event.stopPropagation()">
+                @if (n.status === 'unread') {
+                  <button type="button" role="menuitem" class="f-menu__item" (click)="markRead($event, n)">
+                    <f-icon name="check" [size]="17" /> Mark as read
+                  </button>
+                }
+                <button type="button" role="menuitem" class="f-menu__item f-menu__item--danger" (click)="deleteNotification($event, n)">
+                  <f-icon name="trash" [size]="17" /> Delete
+                </button>
+              </div>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+  </section>
+}
+
+@if (isEmpty()) {
+  <div class="f-empty">
+    <span class="f-empty__icon"><f-icon name="check-all" [size]="26" /></span>
+    <p class="f-empty__title">{{ currentFilter() === 'unread' ? 'No unread notifications' : 'Nothing here' }}</p>
+    <p>{{ currentFilter() === 'unread' ? 'You’re all caught up.' : 'Notifications you’ve read show up here.' }}</p>
+  </div>
+}

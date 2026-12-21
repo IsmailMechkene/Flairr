@@ -18,6 +18,10 @@ import { UserService } from '../../../core/services/user.service';
 import { FileUpload } from 'primeng/fileupload';
 import { MessageService } from 'primeng/api';
 import { FlurrsService } from '../../../core/services/flurrs.service';
+import { FeedEventsService } from '../../../core/services/feed-events.service';
+import { ToastService } from '../../ui/toast';
+import { RouterLink } from '@angular/router';
+import { Icon } from '../../ui/icon';
 
 @Component({
   selector: 'app-space-flurr-creation-card',
@@ -30,6 +34,8 @@ import { FlurrsService } from '../../../core/services/flurrs.service';
     FormsModule,
     MatButtonModule,
     MatDialogModule,
+    RouterLink,
+    Icon,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -41,12 +47,11 @@ export class SpaceFlurrCreationCard {
   @Input() currentSpaceID!: string;
 
   openSpaceFlurrCreationDialog(): void {
-    const dialogRef = this.dialog.open(SpaceFlurrCreationCardDialog, {
+    this.dialog.open(SpaceFlurrCreationCardDialog, {
       panelClass: 'custom-flurr-creation-dialog',
       data: { spaceId: this.currentSpaceID } // Pass the space ID to the dialog
     });
 
-    dialogRef.afterClosed().subscribe(() => console.log('Dialog closed'));
   }
 }
 
@@ -79,6 +84,8 @@ export class SpaceFlurrCreationCardDialog {
   readonly dialogRef = inject(MatDialogRef<SpaceFlurrCreationCardDialog>);
   private flurrService = inject(FlurrsService);
   private messageService = inject(MessageService);
+  private feedEvents = inject(FeedEventsService);
+  private toast = inject(ToastService);
   user = inject(UserService).currentUser;
 
   /** Correctly receive space ID from parent via MAT_DIALOG_DATA */
@@ -118,21 +125,13 @@ export class SpaceFlurrCreationCardDialog {
         await this.flurrService.insertFlurrFileRecord(flurr.flurr_id, uploaded.url, uploaded.type);
       }
 
-      this.messageService.add({
-        severity: 'success',
-        summary: 'Flurr created',
-        detail: 'Flurr and files uploaded'
-      });
-
-      this.dialogRef.close();
+      this.toast.success('Posted to the space.');
+      this.feedEvents.flurrCreated.next({ type: 'space', spaceId: this.currentSpaceID });
+      this.dialogRef.close(true);
 
     } catch (err) {
       console.error(err);
-      this.messageService.add({
-        severity: 'error',
-        summary: 'Error',
-        detail: 'Failed to create flurr'
-      });
+      this.toast.error('Your post couldn’t be shared. Try again.');
     } finally {
       this.isSubmitting = false;
     }

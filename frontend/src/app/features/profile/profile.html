@@ -1,83 +1,77 @@
-<header>
-  <app-profile-header [profile]="profile"></app-profile-header>
-</header>
-
-<div class="layout">
-  <nav>
-    <app-journeys-selector 
-      [journeyInput]="journeys"
-      (journeySelected)="onJourneySelected($event)">
-    </app-journeys-selector>
-  </nav>
-
-  <main>
-
-    <!-- Only show when viewing your own profile -->
-    <app-flurr-creation-card *ngIf="isOwnProfile"></app-flurr-creation-card>
-
-    <div id="sort-selection">
-      <hr>
-      <span (click)="toggleSortingMethodMenu($event)">Sort by: {{sortType}}
-        <img src="assets/icons/home/arrow-down.png" />
-      </span>
-
-      <div class="sorting-posts-menu" *ngIf="sortingPostsMethodOpen">
-        <button (click)="sortType='Top'; applySorting(); toggleSortingMethodMenu($event)">Top</button>
-        <button (click)="sortType='Recent'; applySorting(); toggleSortingMethodMenu($event)">Recent</button>
-      </div>
+<div class="profile-page">
+  @if (notFound()) {
+    <div class="f-empty f-card missing">
+      <span class="f-empty__icon"><f-icon name="user" [size]="28" /></span>
+      <p class="f-empty__title">This profile doesn’t exist</p>
+      <p>The link may be broken, or the account was removed.</p>
+      <a class="f-btn f-btn--primary" routerLink="/">Back to your feed</a>
     </div>
+  } @else if (error()) {
+    <div class="f-empty f-card missing">
+      <span class="f-empty__icon"><f-icon name="info" [size]="28" /></span>
+      <p class="f-empty__title">{{ error() }}</p>
+      <button type="button" class="f-btn f-btn--primary" (click)="loadProfileFromRoute()">Retry</button>
+    </div>
+  } @else {
+    <app-profile-header [profile]="profile()" [flurrsCount]="loading() ? null : allPosts().length" />
 
-    <ng-container *ngIf="!loading; else loadingTpl">
-      <ng-container *ngIf="posts.length > 0; else noPosts">
-        <app-post *ngFor="let p of posts"
-          [show]=1
-          [post]="$any({
-            id: p.flurr_id,
-            content: p.content,
-            type: p.type,
-            created_at: p.created_at ?? p.date_publish,
-            media: p.media || [],
-            reactions: { like: p.likes_count || 0 },
-            commentsCount: p.comments_count || 0,
-            userHasLiked: p.userHasLiked || false,
-            comments: p.comments || [],
-            author: {
-              id: profile?.user_id,
-              name: profile?.full_name || profile?.username || 'Unknown',
-              avatarUrl: profile?.avatar_img || './assets/images/hama.png',
-              isFollowed: false
-            },
-            poster: {
-              user_id: profile?.user_id,
-              full_name: profile?.full_name,
-              avatar_img: profile?.avatar_img
-            }
-          })">
-        </app-post>
-      </ng-container>
+    <div class="grid">
+      <aside class="rail rail--left">
+        @if (loading()) {
+          <f-skeleton variant="panel" />
+        } @else {
+          <app-journeys-selector
+            [journeyInput]="journeys()"
+            [isOwn]="isOwnProfile()"
+            [selectedId]="selectedJourney()?.journey_id ?? null"
+            (journeySelected)="onJourneySelected($event)"
+            (createJourney)="openJourneyDialog()"
+          />
+        }
+      </aside>
 
-      <ng-template #noPosts>
-        <p class="no-posts">
-          {{ isOwnProfile ? 'You haven\'t posted anything yet.' : 'No posts yet.' }}
-        </p>
-      </ng-template>
-    </ng-container>
+      <main class="f-feed">
+        @if (isOwnProfile()) {
+          <app-flurr-creation-card />
+        }
 
-    <ng-template #loadingTpl>
-      <p class="loading">Loading profile…</p>
-    </ng-template>
+        <f-sort-menu [label]="selectedJourney()?.journey_name || 'Posts'" [value]="sortType()" (changed)="sortType.set($event)" />
 
-  </main>
+        @if (loading()) {
+          <f-skeleton variant="post" [count]="2" />
+        } @else {
+          @for (p of posts(); track p.id) {
+            <app-post [post]="p" [show]="1" />
+          } @empty {
+            <div class="f-empty f-empty--dashed">
+              <span class="f-empty__icon"><f-icon [name]="selectedJourney() ? 'route' : 'edit'" [size]="26" /></span>
+              @if (selectedJourney()) {
+                <p class="f-empty__title">No posts in this journey yet</p>
+                <button type="button" class="f-btn f-btn--soft" (click)="onJourneySelected(null)">Show all posts</button>
+              } @else if (isOwnProfile()) {
+                <p class="f-empty__title">You haven’t posted yet</p>
+                <p>Share what you’re working on. It shows up here and in your followers’ feeds.</p>
+              } @else {
+                <p class="f-empty__title">No posts yet</p>
+                <p>When {{ profile()?.full_name?.split(' ')[0] || 'they' }} posts, it’ll show up here.</p>
+              }
+            </div>
+          }
+        }
+      </main>
 
-  <aside>
-    <app-card-panel
-      title="My Flairr Spaces"
-      [noItemsMessage]="isOwnProfile ? 'You haven\'t joined any spaces yet.' : 'No spaces joined yet.'"
-      [items]="FlairrSpaces">
-    </app-card-panel>
-  </aside>
-</div>
-
-<div class="loading-screen" *ngIf="loading">
-  <h2>F</h2>
+      <aside class="rail rail--right">
+        @if (loading()) {
+          <f-skeleton variant="panel" />
+        } @else {
+          <app-card-panel
+            [title]="isOwnProfile() ? 'Your spaces' : 'Spaces'"
+            emptyIcon="spaces"
+            [noItemsMessage]="isOwnProfile() ? 'You haven’t joined any spaces yet.' : 'Not in any spaces yet.'"
+            [items]="spaces()"
+          />
+        }
+      </aside>
+    </div>
+  }
 </div>

@@ -1,51 +1,43 @@
-<div class="layout">
-    <nav>
-        <app-mini-profile-card></app-mini-profile-card>
-        <app-card-panel title="Spaces to explore" noItemsMessage="No new spaces to suggest right now." [items]="shortcuts"></app-card-panel>
-    </nav>
-    <main>
-        <div class="flurr-detail-container">
-            <div class="back-button" (click)="goBack()">
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
-                <path d="M12 4l-8 8 8 8" stroke="currentColor" stroke-width="2" fill="none"/>
-            </svg>
-            Back
-            </div>
-            
-            <div *ngIf="loading" class="loading">
-            <div class="spinner"></div>
-            <p>Loading post...</p>
-            </div>
-            
-            <app-post 
-                *ngIf="!loading && post" 
-                [post]="post" 
-                [show]="1"
-                [currentUser]="currentUser">
-            </app-post>
-            
-            <div *ngIf="!loading && !post" class="error">
-            <p>Post not found</p>
-            </div>
-        </div>
-    </main>
-    <aside>
-        <app-card-panel title="Notifications" noItemsMessage="Nothing new. Likes, comments and follows show up here." [items]="this.notifications" link="notifications"></app-card-panel>
-        <app-card-panel title="People to follow" noItemsMessage="No one new to suggest right now." [items]="this.friendsSuggestions"></app-card-panel>
-        <div id="credits">
-            <a>About us</a>
-            <span>·</span>
-            <a>Privacy Policy</a>
-            <span>·</span>
-            <a>Cookie Policy</a>
-            <span>·</span>
-            <p>© 2025 Flairr, Inc</p>
-        </div>
-    </aside>
+<div class="f-page">
+  <aside class="f-rail f-rail--left">
+    <app-mini-profile-card />
+    @if (panelsLoading) {
+      <f-skeleton variant="panel" />
+    } @else {
+      <app-card-panel title="Spaces to explore" emptyIcon="spaces" link="spaces"
+        noItemsMessage="You’ve seen every space." [items]="shortcuts" />
+    }
+  </aside>
+
+  <main class="f-feed">
+    <div class="topbar">
+      <button type="button" class="f-btn f-btn--outline f-btn--icon" aria-label="Go back" (click)="goBack()">
+        <f-icon name="arrow-left" [size]="20" />
+      </button>
+      <h1 class="title-dialog">Post</h1>
+    </div>
+
+    @if (loading) {
+      <f-skeleton variant="post" />
+    } @else if (post) {
+      <app-post [post]="post" [expandComments]="true" (deleted)="onDeleted()" />
+    } @else {
+      <div class="f-empty f-empty--dashed">
+        <span class="f-empty__icon"><f-icon name="info" [size]="28" /></span>
+        <p class="f-empty__title">This post isn’t available</p>
+        <p>It may have been deleted by its author.</p>
+        <a class="f-btn f-btn--primary" routerLink="/">Back to your feed</a>
+      </div>
+    }
+  </main>
+
+  <aside class="f-rail f-rail--right">
+    @if (panelsLoading) {
+      <f-skeleton variant="panel" />
+    } @else {
+      <app-card-panel title="Notifications" emptyIcon="bell" link="notifications"
+        noItemsMessage="Nothing new. Likes, comments and follows show up here." [items]="notifications" />
+    }
+    <f-site-footer />
+  </aside>
 </div>
-
-<div class="loading-screen" *ngIf="loading">
-  <h2>F</h2>
-</div>
-
-

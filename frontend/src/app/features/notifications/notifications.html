@@ -1,47 +1,53 @@
-<div class="layout">
-    <nav>
-        <app-mini-profile-card></app-mini-profile-card>
-        <app-card-panel 
-            title="Spaces to explore"
-            noItemsMessage="No new spaces to suggest right now."
-            [items]="this.shortcuts">
-        </app-card-panel>
-    </nav>
-    <main>
-        <app-notifications-selector 
-            (modeSignal)="onModeChange($event)">
-        </app-notifications-selector>
-        
-        <!-- Add Mark All as Read button (styled to match your design) -->
-        <div class="mark-all-container" *ngIf="!loading && hasUnreadNotifications()">
-            <button class="mark-all-btn" (click)="markAllAsRead()">
-                Mark all as read
-            </button>
-        </div>
+<div class="f-page">
+  <aside class="f-rail f-rail--left">
+    <app-mini-profile-card />
+    <app-card-panel title="Spaces to explore" emptyIcon="spaces" link="spaces"
+      noItemsMessage="You’ve seen every space." [items]="shortcuts" />
+  </aside>
 
-        <!-- Loading state -->
-        <div class="loading-container" *ngIf="loading">
-            <div class="spinner"></div>
-            <p>Loading notifications...</p>
-        </div>
+  <main class="panel f-card">
+    <header class="head">
+      <div>
+        <h1 class="title-page">Notifications</h1>
+        @if (!loading()) {
+          <p class="sub">
+            @if (unreadCount()) {
+              You have <strong>{{ unreadCount() }}</strong> unread {{ unreadCount() === 1 ? 'notification' : 'notifications' }}.
+            } @else {
+              You’re all caught up.
+            }
+          </p>
+        }
+      </div>
+      @if (unreadCount()) {
+        <button type="button" class="f-btn f-btn--soft f-btn--sm" [disabled]="marking()" (click)="markAllAsRead()">
+          <f-icon name="check-all" [size]="16" /> {{ marking() ? 'Marking…' : 'Mark all read' }}
+        </button>
+      }
+    </header>
 
-        <!-- Notifications container -->
-        <app-notifications-container 
-            *ngIf="!loading && notifications.length > 0"
-            [currentFilter]="selectedNotifications"
-            [Notifications]="notifications">
-        </app-notifications-container>
+    <app-notifications-selector [mode]="filter()" [counts]="counts()" (modeSignal)="filter.set($event)" />
 
-        <!-- Empty state -->
-        <div class="empty-state" *ngIf="!loading && notifications.length === 0">
-            <img src="assets/icons/notifications/no_notifications.svg" alt="no notifications">
-            <p>No notifications yet</p>
-        </div>
-    </main>
-    <aside>
-    </aside>
-</div>
+    @if (loading()) {
+      <f-skeleton variant="notification" [count]="6" />
+    } @else if (notifications().length === 0) {
+      <div class="f-empty">
+        <span class="f-empty__icon"><f-icon name="bell" [size]="28" /></span>
+        <p class="f-empty__title">No notifications yet</p>
+        <p>Likes, comments, replies and follows will show up here.</p>
+        <a class="f-btn f-btn--soft" routerLink="/explore">Find people to follow</a>
+      </div>
+    } @else {
+      <app-notifications-container [currentFilter]="filter()" [Notifications]="notifications()" />
+    }
+  </main>
 
-<div class="loading-screen" *ngIf="loading">
-  <h2>F</h2>
+  <aside class="f-rail f-rail--right">
+    <section class="tip f-card">
+      <span class="tip-icon"><f-icon name="sparkles" [size]="22" /></span>
+      <h2 class="title-panel">Stay in the loop</h2>
+      <p>New notifications arrive live, and the bell in the header shows how many you haven’t read.</p>
+    </section>
+    <f-site-footer />
+  </aside>
 </div>

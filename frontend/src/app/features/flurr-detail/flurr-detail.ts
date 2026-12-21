@@ -1,307 +1,126 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { ActivatedRoute, Router } from '@angular/router';
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Location } from '@angular/common';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Post } from '../../shared/components/post-components/post/post';
+import { MiniProfileCard } from '../../shared/components/mini-profile-card/mini-profile-card';
+import { CardPanel } from '../../shared/components/card-panel/card-panel';
 import { supabase } from '../../core/supabase/supabase.client';
-import { PostInfo } from '../../shared/model/post/post-info.type';
-import { MiniProfileCard } from "../../shared/components/mini-profile-card/mini-profile-card";
-import { CardPanel } from "../../shared/components/card-panel/card-panel";
 import { UserService } from '../../core/services/user.service';
 import { AuthService } from '../../core/auth/auth.service';
-import { FriendsService } from '../../core/services/friends.service';
+import { PostInfo } from '../../shared/model/post/post-info.type';
 import { loadCommentCountsByFlurr } from '../../shared/utils/comment-counts';
-
+import { DEFAULT_AVATAR, loadNotificationsPanel, loadSpaceSuggestions } from '../../shared/utils/panels';
+import { Skeleton } from '../../shared/ui/skeleton';
+import { SiteFooter } from '../../shared/ui/site-footer';
+import { Icon } from '../../shared/ui/icon';
+import { ItemPanelInfo } from '../../shared/model/item-panel.type';
 
 @Component({
   selector: 'app-flurr-detail',
   standalone: true,
-  imports: [CommonModule, Post, MiniProfileCard, CardPanel],
+  imports: [Post, MiniProfileCard, CardPanel, Skeleton, SiteFooter, Icon, RouterLink],
   templateUrl: './flurr-detail.html',
   styleUrls: ['./flurr-detail.css']
 })
 export class FlurrDetailComponent implements OnInit {
-  error = '';
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private location = inject(Location);
+  private userService = inject(UserService);
+  private authService = inject(AuthService);
+  private destroyRef = inject(DestroyRef);
 
-  shortcuts: any[] = [];
-  notifications: any[] = [];
-  friendsSuggestions: any[] = [];
-  posts: any[] = [];
+  shortcuts: ItemPanelInfo[] = [];
+  notifications: ItemPanelInfo[] = [];
+  panelsLoading = true;
 
-  sortType: string = 'Top';
-  sortingPostsMethodOpen: boolean = false;
-
-  flurrId: string | null = null;
   post: PostInfo | null = null;
-  currentUser: any = null;
   loading = true;
 
-  constructor(
-    private route: ActivatedRoute,
-    private router: Router,
-    private userService: UserService,
-    private authService: AuthService,
-    private friendsService: FriendsService
-  ) {}
-
-  async ngOnInit() {
-    this.loadAllData();
-    this.flurrId = this.route.snapshot.paramMap.get('id');
-    
-    if (this.flurrId) {
-      await this.loadFlurr(this.flurrId);
-    } else {
-      this.loading = false;
-    }
-    
-    await this.loadCurrentUser();
+  ngOnInit() {
+    this.loadPanels();
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(p => {
+      const id = p.get('id');
+      if (id) this.loadFlurr(id);
+      else this.loading = false;
+    });
   }
 
-  async loadAllData() {
-    this.loading = true;
-    this.error = '';
+  private async loadPanels() {
+    const { data } = await supabase.auth.getSession();
+    const uid = data.session?.user?.id ?? this.authService.getUserId();
+    if (!uid) {
+      this.panelsLoading = false;
+      return;
+    }
+    if (!this.userService.currentUser()) this.userService.loadFromAuthUserId(uid);
 
     try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const uid = sessionData.session?.user?.id ?? this.authService.getUserId() ?? null;
+      [this.shortcuts, this.notifications] = await Promise.all([
+        loadSpaceSuggestions(uid),
+        loadNotificationsPanel(uid)
+      ]);
+    } catch (err) {
+      console.warn('panels error', err);
+    } finally {
+      this.panelsLoading = false;
+    }
+  }
 
-      console.log('Home - Loading data for user:', uid);
+  async loadFlurr(flurrId: string) {
+    this.loading = true;
+    this.post = null;
 
-      if (uid) {
-        // ⭐ IMPORTANT: Wait for user data to load completely
-        const result = await this.userService.loadFromAuthUserId(uid);
-        console.log('Home - User loaded:', result.data);
-      } else {
-        this.userService.clearUser();
-      }
+    try {
+      const [{ data: row, error }, { data: likes }, comments] = await Promise.all([
+        supabase
+          .from('flurrs')
+          .select(`
+            flurr_id, type, content, date_publish, created_at, poster_id, space_id,
+            poster:poster_id(user_id, full_name, avatar_img, email),
+            space:space_id(space_id, space_name)
+          `)
+          .eq('flurr_id', flurrId)
+          .maybeSingle(),
+        supabase.from('flurr_action').select('flurr_id').eq('flurr_id', flurrId).eq('is_liked', true).is('comment_id', null),
+        loadCommentCountsByFlurr(supabase, [flurrId])
+      ]);
 
-      // -------------------------------------------------
-      // SPACES — SHORTCUTS
-      // -------------------------------------------------
-      const { data: spaces } = await supabase
-        .from('spaces')
-        .select('space_id, space_name, space_bio, avatar_img')
-        .order('created_at', { ascending: false })
-        .limit(12);
+      if (error || !row) return;
 
-      if (spaces) {
-        this.shortcuts = spaces.map((s: any) => ({
-          id: s.space_id,
-          title: s.space_name,
-          imageUrl: s.avatar_img || './assets/images/hama.png',
-          withSubtitle: !!s.space_bio,
-          subtitle: s.space_bio ?? '',
-          withButton: true,
-          buttonText: 'Visit',
-          buttonAction: () => this.router.navigate(['/spaces', s.space_id])
-        }));
-      }
+      const poster: any = Array.isArray(row.poster) ? row.poster[0] : row.poster;
+      const space: any = Array.isArray(row.space) ? row.space[0] : row.space;
 
-      // -------------------------------------------------
-      // NOTIFICATIONS
-      // -------------------------------------------------
-      if (uid) {
-        const { data: notifs } = await supabase
-          .from('notifications')
-          .select('notification_id, type, content, actor_id, flurr_id, created_at, actor:actor_id(full_name, avatar_img)')
-          .eq('user_id', uid)
-          .order('created_at', { ascending: false })
-          .limit(3);
-
-        if (notifs) {
-          this.notifications = await Promise.all(
-            notifs.map(async (n: any) => {
-              let actor = { full_name: 'Someone', avatar_img: './assets/images/hama.png' };
-
-              // Actor comes embedded in the notifications query (no per-row lookup).
-              const actorRow = Array.isArray(n.actor) ? n.actor[0] : n.actor;
-              if (actorRow) {
-                actor.full_name = actorRow.full_name;
-                actor.avatar_img = actorRow.avatar_img || './assets/images/hama.png';
-              }
-
-              return {
-                id: n.notification_id,
-                title: actor.full_name,
-                imageUrl: actor.avatar_img,
-                withSubtitle: true,
-                subtitle: n.content,
-                subtitleOnSameLevel: true,
-                withIcon: true,
-                iconUrl: this.iconForNotificationType(n.type)
-              };
-            })
-          );
-        }
-      }
-
-      // -------------------------------------------------
-      // FRIENDS SUGGESTIONS
-      // -------------------------------------------------
-      const { data: users } = await supabase
-        .from('users')
-        .select('user_id, full_name, avatar_img')
-        .neq('user_id', uid ?? '')
-        .limit(6);
-
-      if (users) {
-        this.friendsSuggestions = users.map((u: any) => ({
-          id: u.user_id,
-          title: u.full_name,
-          imageUrl: u.avatar_img || './assets/images/hama.png',
-          withSubtitle: true,
-          subtitle: 'Suggested user',
-          withButton: true,
-          buttonText: 'Follow',
-          buttonAction: () => this.followUser(u.user_id)
-        }));
-      }
-
-    } catch (e: any) {
-      console.error('loadAllData error:', e);
-      this.error = e?.message ?? 'Error loading data';
+      this.post = {
+        id: row.flurr_id,
+        content: row.content,
+        createdAt: new Date(row.created_at),
+        author: {
+          id: poster?.user_id ?? row.poster_id,
+          name: poster?.full_name || poster?.email?.split('@')[0] || 'Unknown',
+          avatarUrl: poster?.avatar_img || DEFAULT_AVATAR
+        },
+        reactions: { like: likes?.length ?? 0 },
+        commentsCount: comments.get(flurrId) ?? 0,
+        spaceId: space?.space_id,
+        spaceName: space?.space_name
+      };
+      (this.post as any).poster = { user_id: poster?.user_id ?? row.poster_id };
+    } catch (err) {
+      console.error('loadFlurr error:', err);
     } finally {
       this.loading = false;
     }
   }
 
-  private async getUid() {
-    const { data } = await supabase.auth.getSession();
-    return data.session?.user?.id ?? null;
-  }
-
-  async followUser(userId: string) {
-    const uid = await this.getUid();
-    if (!uid) return;
-    try {
-      await this.friendsService.sendFollowRequest(userId, uid);
-    } catch {
-      return; // keep the suggestion visible so the user can retry
-    }
-    this.friendsSuggestions = this.friendsSuggestions.filter(u => u.id !== userId);
-  }
-
-  private iconForNotificationType(type: string) {
-    if (!type) return 'assets/icons/panel/notification.png';
-    if (type.includes('like')) return 'assets/icons/panel/like.png';
-    if (type.includes('comment')) return 'assets/icons/panel/comment.png';
-    if (type.includes('reply')) return 'assets/icons/panel/comment.png';
-    return 'assets/icons/panel/notification.png';
-  }
-
-  async loadFlurr(flurrId: string) {
-  try {
-    this.loading = true;
-
-    // 1) Fetch the single flurr
-    const { data: flurrData, error: flurrErr } = await supabase
-      .from('flurrs')
-      .select(`
-        flurr_id,
-        type,
-        content,
-        date_publish,
-        created_at,
-        poster_id,
-        poster:poster_id(
-          user_id,
-          full_name,
-          avatar_img,
-          email
-        )
-      `)
-      .eq('flurr_id', flurrId)
-      .single();
-
-    if (flurrErr) {
-      console.error('Error loading flurr:', flurrErr);
-      this.loading = false;
-      return;
-    }
-
-    console.log(flurrData);
-
-    if (!flurrData) {
-      console.log('Flurr not found');
-      this.loading = false;
-      return;
-    }
-
-    // 2) Get likes count for this flurr
-    const { data: likesData } = await supabase
-      .from('flurr_action')
-      .select('flurr_id')
-      .eq('flurr_id', flurrId)
-      .eq('is_liked', true);
-
-    const likesCount = likesData?.length || 0;
-
-    // 3) Get root comments and replies count for this flurr
-    const commentsMap = await loadCommentCountsByFlurr(supabase, [flurrId]);
-    const commentsCount = commentsMap.get(flurrId) ?? 0;
-
-    // 4) Map the flurr to the post format
-    const posterRaw = flurrData.poster;
-    const poster = Array.isArray(posterRaw) ? posterRaw[0] : posterRaw;
-    console.log(poster);
-
-    const author = poster
-      ? {
-          id: poster.user_id,
-          name: poster.full_name || (poster.email?.split('@')[0] ?? 'Unknown'),
-          avatarUrl: poster.avatar_img || './assets/images/hama.png',
-          isFollowed: true
-        }
-      : {
-          id: flurrData.poster_id,
-          name: 'Unknown',
-          avatarUrl: './assets/images/hama.png',
-          isFollowed: false
-        };
-
-    // Map to match the PostInfo structure expected by Post component
-    this.post = {
-       id: flurrData.flurr_id,
-       content: flurrData.content,
-       createdAt: new Date(flurrData.created_at),
-       author,
-       reactions: { 
-         like: likesCount
-       },
-       commentsCount: commentsCount
-    };
-
-    console.log('Loaded flurr:', this.post); // Debug log
-
-    this.loading = false;
-
-  } catch (err) {
-    console.error('loadFlurr unexpected error:', err);
-    this.loading = false;
-  }
-}
-
-  async loadCurrentUser() {
-    try {
-      const { data } = await supabase.auth.getSession();
-      const authUser = data.session?.user;
-      if (!authUser) return;
-
-      const { data: userData } = await supabase
-        .from('users')
-        .select('full_name, avatar_img')
-        .eq('user_id', authUser.id)
-        .single();
-
-      this.currentUser = {
-        name: userData?.full_name || 'User',
-        avatarUrl: userData?.avatar_img || 'assets/icons/post/avatar-img.avif'
-      };
-    } catch (err) {
-      console.error('loadCurrentUser error:', err);
-    }
-  }
-
   goBack() {
-    this.router.navigate(['/notifications']);
+    // Came from inside the app: go back. Opened from a shared link: go home.
+    if (typeof window !== 'undefined' && window.history.length > 1) this.location.back();
+    else this.router.navigate(['/']);
+  }
+
+  onDeleted() {
+    this.router.navigate(['/']);
   }
 }

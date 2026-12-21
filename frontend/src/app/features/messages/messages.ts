@@ -1,121 +1,125 @@
-import { Component, OnInit } from '@angular/core';
-import { Router } from '@angular/router';
-import { CommonModule } from '@angular/common';
-
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router } from '@angular/router';
+import { filter } from 'rxjs';
 import { ContactsList } from '../../shared/components/contacts-list/contacts-list';
 import { ChatView } from '../../shared/components/chat-view/chat-view';
 import { NewMessageDialogComponent } from '../../shared/components/new-message-dialog/new-message-dialog';
 import { MessagingService } from '../../core/services/messaging.service';
 import { Contact } from '../../shared/model/messaging.models';
+import { Icon } from '../../shared/ui/icon';
+import { ToastService } from '../../shared/ui/toast';
 
 @Component({
   selector: 'app-messages',
   standalone: true,
-  imports: [
-    CommonModule,
-    ContactsList,
-    ChatView,
-    NewMessageDialogComponent
-  ],
+  imports: [ContactsList, ChatView, NewMessageDialogComponent, Icon],
   templateUrl: './messages.html',
   styleUrls: ['./messages.css']
 })
 export class Messages implements OnInit {
+  private messaging = inject(MessagingService);
+  private toast = inject(ToastService);
+  private router = inject(Router);
+  private destroyRef = inject(DestroyRef);
+
   selectedThread: Contact | null = null;
   contacts: Contact[] = [];
   loading = true;
   showNewMessageDialog = false;
 
-  constructor(
-    private messaging: MessagingService,
-    private router: Router
-  ) { }
-
   async ngOnInit() {
-    const user = await this.messaging.getCurrentUser();
-    console.log('CURRENT USER ID =', user?.id);
+    // This page is kept alive between visits: a later "Message" click from a
+    // profile lands here through NavigationEnd, not ngOnInit.
+    this.router.events
+      .pipe(
+        filter((e): e is NavigationEnd => e instanceof NavigationEnd && e.urlAfterRedirects.startsWith('/messages')),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(() => !this.loading && this.checkForAutoOpenConversation());
 
-    try {
-      this.contacts = await this.messaging.fetchConversations();
-      console.log('Loaded contacts:', this.contacts);
-    } catch (err) {
-      console.error('Failed to load conversations', err);
-      this.contacts = [];
-    } finally {
-      this.loading = false;
-    }
-
+    await this.loadContacts();
     this.checkForAutoOpenConversation();
   }
 
-  private checkForAutoOpenConversation() {
+  async loadContacts() {
+    this.loading = true;
     try {
-      const navigation = this.router.getCurrentNavigation();
-      const state = navigation?.extras?.state || (window.history.state as any);
-
-      if (state?.openConversation) {
-        this.autoOpenConversation(state.openConversation);
-      }
+      this.contacts = await this.messaging.fetchConversations();
     } catch (err) {
-      console.error('Error checking auto-open conversation:', err);
+      console.error('Failed to load conversations', err);
+      this.contacts = [];
+      this.toast.error('Your conversations didn’t load.');
+    } finally {
+      this.loading = false;
     }
+  }
+
+  /**
+   * Profile and Friends open a chat by navigating here with history state
+   * { openConversation }.
+   */
+  private checkForAutoOpenConversation() {
+    const state = typeof window !== 'undefined' ? (window.history.state as any) : null;
+    if (!state?.openConversation) return;
+
+    const data = state.openConversation;
+    // Consume it so Back or a refresh doesn't reopen it.
+    window.history.replaceState({ ...state, openConversation: undefined }, '');
+    this.autoOpenConversation(data);
   }
 
   private async autoOpenConversation(contactData: any) {
-    try {
-      let contact = this.contacts.find(c =>
-        c.id === contactData.id ||
-        c.conversationId === contactData.conversationId
-      );
+    let contact = this.contacts.find(
+      c => c.id === contactData.id || (contactData.conversationId && c.conversationId === contactData.conversationId)
+    );
 
-      if (!contact) {
-        contact = {
-          id: contactData.id,
-          name: contactData.name,
-          avatar: contactData.avatar,
-          conversationId: contactData.conversationId,
-          lastMessage: null,
-          lastAt: null,
-          unreadCount: 0,
-          online: false
-        };
-
-        this.contacts = [contact, ...this.contacts];
-      }
-
-      await this.openConversation(contact);
-    } catch (err) {
-      console.error('Error auto-opening conversation:', err);
+    if (!contact) {
+      contact = {
+        id: contactData.id,
+        name: contactData.name ?? 'Conversation',
+        avatar: contactData.avatar,
+        conversationId: contactData.conversationId,
+        lastMessage: null,
+        lastAt: null,
+        unreadCount: 0,
+        online: false
+      };
+      this.contacts = [contact, ...this.contacts];
     }
+
+    await this.openConversation(contact);
   }
 
   async openConversation(contact: Contact) {
-    if (!contact) {
-      console.error('No contact provided');
-      return;
-    }
+    if (!contact) return;
 
     let conversationId = contact.conversationId;
-
     if (!conversationId) {
       try {
         conversationId = await this.messaging.findOrCreateConversation(contact.id);
       } catch (err) {
         console.error('Could not create conversation', err);
+        this.toast.error('Couldn’t open the conversation.');
         return;
       }
     }
 
-    this.selectedThread = {
-      ...contact,
-      conversationId,
-      unreadCount: 0
-    };
+    this.selectedThread = { ...contact, conversationId, unreadCount: 0 };
+    this.contacts = this.contacts.map(c => (c.conversationId === conversationId ? { ...c, unreadCount: 0 } : c));
+    this.messaging.markConversationAsRead(conversationId).catch(() => {});
+  }
 
-    await this.messaging.markConversationAsRead(conversationId);
-    this.clearUnreadCount(conversationId);
+  closeThread() {
+    this.selectedThread = null;
+  }
 
-    console.log('Selected thread:', this.selectedThread);
+  /** Keep the list preview in step with what was just sent in the open chat. */
+  onSent(e: { conversationId: string; content: string; at: string }) {
+    const idx = this.contacts.findIndex(c => c.conversationId === e.conversationId);
+    if (idx === -1) return;
+    const updated = { ...this.contacts[idx], lastMessage: e.content, lastAt: e.at };
+    this.contacts = [updated, ...this.contacts.filter((_, i) => i !== idx)];
   }
 
   openNewMessageDialog() {
@@ -129,16 +133,15 @@ export class Messages implements OnInit {
   async onUserSelected(user: any) {
     this.closeNewMessageDialog();
 
+    const existing = this.contacts.find(c => c.id === user.user_id);
+    if (existing) {
+      await this.openConversation(existing);
+      return;
+    }
+
     try {
-      const existingContact = this.contacts.find(c => c.id === user.user_id);
-
-      if (existingContact) {
-        await this.openConversation(existingContact);
-        return;
-      }
-
       const conversationId = await this.messaging.findOrCreateConversation(user.user_id);
-      const newContact: Contact = {
+      const contact: Contact = {
         id: user.user_id,
         name: user.full_name,
         avatar: user.avatar_img,
@@ -148,20 +151,11 @@ export class Messages implements OnInit {
         unreadCount: 0,
         online: false
       };
-
-      this.contacts = [newContact, ...this.contacts];
-      await this.openConversation(newContact);
+      this.contacts = [contact, ...this.contacts];
+      await this.openConversation(contact);
     } catch (err) {
       console.error('Error creating conversation:', err);
-      alert('Failed to start conversation. Please try again.');
+      this.toast.error('Couldn’t start the conversation. Try again.');
     }
-  }
-
-  private clearUnreadCount(conversationId: string) {
-    this.contacts = this.contacts.map((contact) =>
-      contact.conversationId === conversationId
-        ? { ...contact, unreadCount: 0 }
-        : contact
-    );
   }
 }

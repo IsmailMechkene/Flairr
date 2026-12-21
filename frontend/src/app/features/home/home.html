@@ -1,61 +1,53 @@
-<div class="layout">
-    <nav>
-        <app-mini-profile-card></app-mini-profile-card>
-        <app-card-panel title="Spaces to explore" noItemsMessage="No new spaces to suggest right now." [items]="shortcuts"></app-card-panel>
-    </nav>
-    <main>
-        <app-flurr-creation-card></app-flurr-creation-card>
-        <div id="sort-selection">
-            <hr>
-            <span (click)="toggleSortingMethodMenu($event)">Sort by: {{sortType}}
-                <img src="assets/icons/home/arrow-down.png">
-            </span>
-            <div class="sorting-posts-menu" *ngIf="sortingPostsMethodOpen" role="menu" (click)="$event.stopPropagation()">
-                <button 
-                    role="menuitem" 
-                    (click)="toggleSortingMethodMenu($event); sortType = 'Top'; applySorting()">
-                    Top
-                </button>
-                <button
-                    role="menuitem"
-                    (click)="toggleSortingMethodMenu($event); sortType = 'Recent'; applySorting()">
-                    Recent
-                </button>
-            </div>
-        </div>
-        
-        <ng-container *ngIf="!loading; else loadingTpl">
-            <!-- Listen to postChanged event to refresh feed when user unfollows someone -->
-            <app-post 
-                *ngFor="let p of posts" 
-                [post]="p"
-                (postChanged)="onPostChanged()">
-            </app-post>
-            <div *ngIf="posts.length === 0" class="no-posts">
-                <p class="empty-title">Your feed is empty</p>
-                <p>Follow people from "People to follow" and their posts will show up here.</p>
-            </div>
-        </ng-container>
+<div class="f-page">
+  <aside class="f-rail f-rail--left">
+    <app-mini-profile-card />
+    @if (panelsLoading) {
+      <f-skeleton variant="panel" />
+    } @else {
+      <app-card-panel title="Spaces to explore" emptyIcon="spaces" link="spaces"
+        noItemsMessage="You’ve seen every space. Start your own from Spaces." [items]="shortcuts" />
+    }
+  </aside>
 
-        <ng-template #loadingTpl>
-            <div class="loading">Loading feed…</div>
-        </ng-template>
-    </main>
-    <aside>
-        <app-card-panel title="Notifications" noItemsMessage="Nothing new. Likes, comments and follows show up here." [items]="this.notifications" link="notifications"></app-card-panel>
-        <app-card-panel title="People to follow" noItemsMessage="No one new to suggest right now." [items]="this.friendsSuggestions"></app-card-panel>
-        <div id="credits">
-            <a>About us</a>
-            <span>·</span>
-            <a>Privacy Policy</a>
-            <span>·</span>
-            <a>Cookie Policy</a>
-            <span>·</span>
-            <p>© 2025 Flairr, Inc</p>
-        </div>
-    </aside>
-</div>
+  <main class="f-feed">
+    <app-flurr-creation-card />
+    <f-sort-menu label="Your feed" [value]="sortType" (changed)="setSort($event)" />
 
-<div class="loading-screen" *ngIf="loading">
-  <h2>F</h2>
+    @if (loading) {
+      <f-skeleton variant="post" [count]="3" />
+    } @else if (error) {
+      <div class="f-empty f-empty--dashed">
+        <span class="f-empty__icon"><f-icon name="info" [size]="28" /></span>
+        <p class="f-empty__title">Your feed didn’t load</p>
+        <p>Check your connection and try again.</p>
+        <button type="button" class="f-btn f-btn--primary" (click)="loadAllData()">Retry</button>
+      </div>
+    } @else {
+      @for (p of posts; track p.id) {
+        <app-post [post]="p" (postChanged)="onPostChanged()" />
+      } @empty {
+        <div class="f-empty f-empty--dashed">
+          <span class="f-empty__icon"><f-icon name="users" [size]="28" /></span>
+          <p class="f-empty__title">Your feed is empty</p>
+          <p>Follow people and their posts will show up here.</p>
+          <div class="empty-actions">
+            <a class="f-btn f-btn--primary" routerLink="/friends" [queryParams]="{ tab: 'suggestions' }">Find people</a>
+            <a class="f-btn f-btn--outline" routerLink="/explore">Explore posts</a>
+          </div>
+        </div>
+      }
+    }
+  </main>
+
+  <aside class="f-rail f-rail--right">
+    @if (panelsLoading) {
+      <f-skeleton variant="panel" [count]="2" />
+    } @else {
+      <app-card-panel title="Notifications" emptyIcon="bell" link="notifications"
+        noItemsMessage="Nothing new. Likes, comments and follows show up here." [items]="notifications" />
+      <app-card-panel title="People to follow" emptyIcon="user-plus"
+        noItemsMessage="No one new to suggest right now." [items]="friendsSuggestions" />
+    }
+    <f-site-footer />
+  </aside>
 </div>

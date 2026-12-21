@@ -1,352 +1,243 @@
-import { Component, ElementRef, OnInit } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CardPanel } from '../../shared/components/card-panel/card-panel';
 import { MiniProfileCard } from '../../shared/components/mini-profile-card/mini-profile-card';
 import { Post } from '../../shared/components/post-components/post/post';
-import { NgFor, NgIf } from '@angular/common';
-import { UserService } from '../../core/services/user.service';
-import { AuthService } from '../../core/auth/auth.service';
 import { supabase } from '../../core/supabase/supabase.client';
-import { Router } from '@angular/router';
+import { AuthService } from '../../core/auth/auth.service';
+import { UserService } from '../../core/services/user.service';
 import { FriendsService } from '../../core/services/friends.service';
+import { FeedEventsService } from '../../core/services/feed-events.service';
 import { loadCommentCountsByFlurr } from '../../shared/utils/comment-counts';
+import { DEFAULT_AVATAR, loadNotificationsPanel, loadSpaceSuggestions } from '../../shared/utils/panels';
+import { sortPosts } from '../../shared/utils/feed-sort';
+import { Skeleton } from '../../shared/ui/skeleton';
+import { SortMenu, SortType } from '../../shared/ui/sort-menu';
+import { SiteFooter } from '../../shared/ui/site-footer';
+import { Icon } from '../../shared/ui/icon';
+import { ItemPanelInfo } from '../../shared/model/item-panel.type';
 
 @Component({
   selector: 'app-explore',
-  imports: [
-    CardPanel,
-    MiniProfileCard,
-    Post,
-    NgIf,
-    NgFor
-  ],
+  imports: [CardPanel, MiniProfileCard, Post, Skeleton, SortMenu, SiteFooter, Icon, RouterLink],
   templateUrl: './explore.html',
   styleUrl: './explore.css'
 })
 export class Explore implements OnInit {
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private authService = inject(AuthService);
+  private userService = inject(UserService);
+  private friendsService = inject(FriendsService);
+  private feedEvents = inject(FeedEventsService);
+  private destroyRef = inject(DestroyRef);
+
   loading = true;
+  panelsLoading = true;
   error = '';
 
-  shortcuts: any[] = [];
-  notifications: any[] = [];
-  friendsSuggestions: any[] = [];
-  posts: any[] = [];
+  shortcuts: ItemPanelInfo[] = [];
+  notifications: ItemPanelInfo[] = [];
+  friendsSuggestions: ItemPanelInfo[] = [];
 
-  sortType: string = 'Top';
-  sortingPostsMethodOpen: boolean = false;
+  posts = signal<any[]>([]);
+  sortType = signal<SortType>('Top');
+  tag = signal<string | null>(null);
 
-  constructor(
-    private elementRef: ElementRef<HTMLElement>,
-    private router: Router,
-    private userService: UserService,
-    private authService: AuthService,
-    private friendsService: FriendsService
-  ) {}
+  /** With a #tag: every post using it (anyone's). Without: the discover feed. */
+  taggedPosts = signal<any[]>([]);
+  tagLoading = signal(false);
+
+  visiblePosts = computed(() =>
+    sortPosts(this.tag() ? this.taggedPosts() : this.posts(), this.sortType())
+  );
+
+  /** Most used hashtags in the loaded posts, for quick filtering. */
+  trendingTags = computed(() => {
+    const counts = new Map<string, number>();
+    for (const p of this.posts()) {
+      for (const m of (p.content ?? '').matchAll(/(?:^|\s)#([\p{L}\p{N}_-]+)/gu)) {
+        const t = m[1].toLowerCase();
+        counts.set(t, (counts.get(t) ?? 0) + 1);
+      }
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([t]) => t);
+  });
 
   ngOnInit(): void {
-    this.loadAllData();
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(q => {
+        const tag = q.get('tag');
+        this.tag.set(tag);
+        if (tag) this.loadTagged(tag);
+      });
 
-    supabase.auth.onAuthStateChange(() => {
-      this.loadAllData();
-    });
+    this.feedEvents.flurrDeleted
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(id => {
+        this.posts.update(list => list.filter(p => p.id !== id));
+        this.taggedPosts.update(list => list.filter(p => p.id !== id));
+      });
+
+    this.loadAllData();
+  }
+
+  setTag(tag: string | null) {
+    this.router.navigate([], { relativeTo: this.route, queryParams: { tag }, replaceUrl: !!this.tag() === !!tag });
+  }
+
+  private async uid(): Promise<string | null> {
+    const { data } = await supabase.auth.getSession();
+    return data.session?.user?.id ?? this.authService.getUserId() ?? null;
   }
 
   async loadAllData() {
+    this.loading = true;
+    this.panelsLoading = true;
     this.error = '';
 
     try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const uid = sessionData.session?.user?.id ?? this.authService.getUserId() ?? null;
-
-      if (uid) {
-        await this.userService.loadFromAuthUserId(uid);
-      } else {
-        this.userService.clearUser();
-      }
-
-      // -------------------------------------------------
-      // 1) GET FRIENDS (people I follow)
-      // -------------------------------------------------
-      let excludedAuthorIds: string[] = [];
-      if (uid) {
-        const { data: friends, error: friendsErr } = await supabase
-          .from('request_follow')
-          .select('requested_id')
-          .eq('requester_id', uid)
-          .eq('status', 'accepted');
-
-        if (friendsErr) {
-          console.warn('friendsErr:', friendsErr);
-        } else if (friends) {
-          const friendIds = friends.map((f: any) => f.requested_id as string);
-          excludedAuthorIds = Array.from(new Set(friendIds));
-        }
-      }
-
-      // If no logged user or no friends, you can decide:
-      // Option A: show nothing
-      // Option B: show only my own posts (if uid)
+      const uid = await this.uid();
       if (!uid) {
-        this.posts = [];
-      } else if (excludedAuthorIds.length === 0) {
-        // fall back: only my posts
-        excludedAuthorIds = [uid];
-      }
-      console.log("UID =", uid);
-console.log("FEED AUTHOR IDS =", excludedAuthorIds);
-
-
-      // -------------------------------------------------
-      // 2) FLURRS for those authors only
-      // -------------------------------------------------
-      let flurrs: any[] = [];
-
-      if(uid) {
-        excludedAuthorIds.push(uid);
+        this.posts.set([]);
+        return;
       }
 
-      if (excludedAuthorIds.length > 0) {
-        const { data: flurrsData, error: flurrsErr } = await supabase
-          .from('flurrs')
-          .select(`
-            flurr_id,
-            type,
-            content,
-            date_publish,
-            created_at,
-            poster_id,
-            poster:poster_id(
-              user_id,
-              full_name,
-              avatar_img,
-              email
-            )
-          `)
-          .not('poster_id', 'in', `(${excludedAuthorIds.join(',')})`)
-          .order('created_at', { ascending: false })
-          .limit(100);
+      if (!this.userService.currentUser()) this.userService.loadFromAuthUserId(uid);
 
-        if (flurrsErr) {
-          console.warn('flurrsErr:', flurrsErr);
-        } else if (flurrsData) {
-          flurrs = flurrsData as any[];
-        }
-      }
+      Promise.all([
+        loadSpaceSuggestions(uid).then(s => (this.shortcuts = s)),
+        loadNotificationsPanel(uid).then(n => (this.notifications = n)),
+        this.loadSuggestionsPanel(uid)
+      ])
+        .catch(err => console.warn('panels error', err))
+        .finally(() => (this.panelsLoading = false));
 
-      const flurrIds = flurrs.map((r: any) => r.flurr_id);
-      const commentsMap = await loadCommentCountsByFlurr(supabase, flurrIds);
-
-      // Map + normalize posts
-      this.posts = flurrs.map((r: any) => {
-        const posterRaw = r.poster;
-        const poster = Array.isArray(posterRaw) ? posterRaw[0] : posterRaw;
-
-        const author = poster
-          ? {
-              id: poster.user_id,
-              name: poster.full_name || (poster.email?.split('@')[0] ?? 'Unknown'),
-              avatarUrl: poster.avatar_img || './assets/images/hama.png',
-              isFollowed: false,
-              followStatus: 'none' as const
-            }
-          : {
-              id: r.poster_id,
-              name: 'Unknown',
-              avatarUrl: './assets/images/hama.png',
-              isFollowed: false,
-              followStatus: 'none' as const
-            };
-
-        return {
-          ...r,
-          id: r.flurr_id,
-          author,
-          createdAt: new Date(r.created_at),
-          // default stats; can be updated later when you add aggregation
-          reactions: r.reactions ?? { like: 0 },
-          commentsCount: commentsMap.get(r.flurr_id) ?? 0
-        };
-      });
-
-      // Apply ranking (Top or Recent)
-      this.applySorting();
-
-      // -------------------------------------------------
-      // SPACES — SHORTCUTS
-      // -------------------------------------------------
-      const currentUserId = this.userService.currentUser()?.userID;
-
-      if (currentUserId) {
-        // Get space IDs the user has already joined
-        const { data: joinedSpaces } = await supabase
-          .from('join_spaces')
-          .select('space_id')
-          .eq('user_id', currentUserId);
-
-  const joinedIds: string[] = joinedSpaces?.map((js: any) => js.space_id) || [];
-
-        // Fetch spaces NOT joined AND NOT owned
-        const { data: spaces } = await supabase
-          .from('spaces')
-          .select('space_id, space_name, space_bio, avatar_img, space_owner')
-          .not('space_id', 'in', `(${joinedIds.join(',')})`)      // exclude joined spaces
-          .not('space_owner', 'eq', currentUserId)                // exclude spaces owned by the user
-          .order('created_at', { ascending: false })
-          .limit(3);
-
-        // Map spaces into shortcuts
-        if (spaces) {
-          this.shortcuts = spaces.map((s: any) => ({
-            id: s.space_id,
-            title: s.space_name,
-            imageUrl: s.avatar_img || './assets/images/hama.png',
-            withSubtitle: !!s.space_bio,
-            subtitle: s.space_bio ?? '',
-            withButton: true,
-            buttonText: 'Visit',
-            buttonAction: () => {
-              console.log('VISIT CLICKED', s.space_id);
-              this.router.navigate(['/spaces', s.space_id]);
-            }
-          }));
-        }
-      } else {
-        this.shortcuts = []; // not logged in
-      }
-
-
-      // -------------------------------------------------
-      // NOTIFICATIONS
-      // -------------------------------------------------
-      if (uid) {
-        const { data: notifs } = await supabase
-          .from('notifications')
-          .select('notification_id, type, content, actor_id, flurr_id, created_at, actor:actor_id(full_name, avatar_img)')
-          .eq('user_id', uid)
-          .order('created_at', { ascending: false })
-          .limit(3);
-
-        if (notifs) {
-          this.notifications = await Promise.all(
-            notifs.map(async (n: any) => {
-              let actor = { full_name: 'Someone', avatar_img: './assets/images/hama.png' };
-
-              // Actor comes embedded in the notifications query (no per-row lookup).
-              const actorRow = Array.isArray(n.actor) ? n.actor[0] : n.actor;
-              if (actorRow) {
-                actor.full_name = actorRow.full_name;
-                actor.avatar_img = actorRow.avatar_img || './assets/images/hama.png';
-              }
-
-              return {
-                id: n.notification_id,
-                title: actor.full_name,
-                imageUrl: actor.avatar_img,
-                withSubtitle: true,
-                subtitle: n.content,
-                subtitleOnSameLevel: true,
-                withIcon: true,
-                iconUrl: this.iconForNotificationType(n.type)
-              };
-            })
-          );
-        }
-      }
-
-      // -------------------------------------------------
-      // FRIENDS SUGGESTIONS (users you don't follow yet)
-      // -------------------------------------------------
-      if (uid) {
-        try {
-          await this.friendsService.loadSuggestions(uid);
-          const suggestions = this.friendsService.suggestions();
-          
-          this.friendsSuggestions = suggestions.slice(0, 6).map(u => ({
-            id: u.id,
-            title: u.name,
-            imageUrl: u.avatar || './assets/images/hama.png',
-            withSubtitle: true,
-            subtitle: u.mutuals > 0 ? `${u.mutuals} mutual${u.mutuals > 1 ? 's' : ''}` : 'Suggested user',
-            withButton: true,
-            buttonText: 'Follow',
-            buttonAction: () => this.followUser(u.id)
-          }));
-          
-          console.log('Loaded suggestions:', this.friendsSuggestions.length);
-        } catch (suggestionError) {
-          console.error('Error loading suggestions:', suggestionError);
-          // Fallback to empty array if suggestions fail
-          this.friendsSuggestions = [];
-        }
-      } else {
-        this.friendsSuggestions = [];
-      }
-
+      await this.loadPosts(uid);
     } catch (e: any) {
-      console.error('loadAllData error:', e);
+      console.error('explore load error:', e);
       this.error = e?.message ?? 'Error loading data';
     } finally {
       this.loading = false;
     }
   }
 
-  // ---------------------------
-  // FEED SORTING / ALGORITHM
-  // ---------------------------
-  private applySorting() {
-    if (!this.posts || this.posts.length === 0) return;
+  /** Posts from people I don't follow yet (and not mine): things to discover. */
+  private async loadPosts(uid: string) {
+    const { data: friends } = await supabase
+      .from('request_follow')
+      .select('requested_id')
+      .eq('requester_id', uid)
+      .eq('status', 'accepted');
 
-    if (this.sortType === 'Recent') {
-      this.posts.sort((a: any, b: any) =>
-        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      );
-    } else if (this.sortType === 'Top') {
-      this.posts.sort((a: any, b: any) =>
-        this.computeScore(b) - this.computeScore(a)
-      );
+    const excluded = Array.from(new Set([uid, ...(friends ?? []).map((f: any) => f.requested_id as string)]));
+
+    const { data, error } = await supabase
+      .from('flurrs')
+      .select(POST_FIELDS)
+      .not('poster_id', 'in', `(${excluded.join(',')})`)
+      .order('created_at', { ascending: false })
+      .limit(100);
+
+    if (error) throw error;
+    this.posts.set(await this.hydrate((data ?? []) as any[], uid));
+  }
+
+  /** Every post containing #tag, from anyone. */
+  private async loadTagged(tag: string) {
+    const seq = ++this.tagSeq;
+    this.tagLoading.set(true);
+    try {
+      const uid = await this.uid();
+      const { data } = await supabase
+        .from('flurrs')
+        .select(POST_FIELDS)
+        .ilike('content', `%#${tag.replace(/[%_]/g, '')}%`)
+        .order('created_at', { ascending: false })
+        .limit(100);
+
+      // ilike also matches longer tags (#art in #artist): keep exact tags only.
+      const exact = new RegExp(`(^|\\s)#${escapeRegex(tag)}(?![\\p{L}\\p{N}_-])`, 'iu');
+      const rows = ((data ?? []) as any[]).filter(r => exact.test(r.content ?? ''));
+      const hydrated = uid ? await this.hydrate(rows, uid) : [];
+      if (seq === this.tagSeq) this.taggedPosts.set(hydrated);
+    } finally {
+      if (seq === this.tagSeq) this.tagLoading.set(false);
     }
   }
 
-  private computeScore(p: any): number {
-    const now = Date.now();
-    const created = new Date(p.createdAt).getTime();
-    const ageHours = Math.max(1, (now - created) / 3_600_000); // avoid div/0
+  private tagSeq = 0;
 
-    const likes = p.reactions?.['like'] ?? 0;
-    const comments = p.commentsCount ?? 0;
+  /** Adds author, like and comment data to raw flurr rows. */
+  private async hydrate(flurrs: any[], uid: string): Promise<any[]> {
+    const ids = flurrs.map(r => r.flurr_id);
 
-    // Simple scoring formula: likes & comments vs age
-    const engagement = likes * 3 + comments * 4;
-    const decay = ageHours * 0.5;
+    const [commentsMap, { data: likesData }, { data: myLikes }] = await Promise.all([
+      loadCommentCountsByFlurr(supabase, ids),
+      ids.length
+        ? supabase.from('flurr_action').select('flurr_id').in('flurr_id', ids).eq('is_liked', true).is('comment_id', null)
+        : Promise.resolve({ data: [] as any[] }),
+      ids.length
+        ? supabase.from('flurr_action').select('flurr_id').eq('user_id', uid).in('flurr_id', ids).eq('is_liked', true).is('comment_id', null)
+        : Promise.resolve({ data: [] as any[] })
+    ]);
 
-    return engagement - decay;
+    const likes = new Map<string, number>();
+    for (const l of likesData ?? []) likes.set(l.flurr_id, (likes.get(l.flurr_id) || 0) + 1);
+    const mine = new Set((myLikes ?? []).map((l: any) => l.flurr_id));
+
+    return flurrs.map(r => {
+        const poster = Array.isArray(r.poster) ? r.poster[0] : r.poster;
+        return {
+          ...r,
+          id: r.flurr_id,
+          author: {
+            id: poster?.user_id ?? r.poster_id,
+            name: poster?.full_name || poster?.email?.split('@')[0] || 'Unknown',
+            avatarUrl: poster?.avatar_img || DEFAULT_AVATAR,
+            isFollowed: false
+          },
+          createdAt: new Date(r.created_at),
+          reactions: { like: likes.get(r.flurr_id) ?? 0 },
+          commentsCount: commentsMap.get(r.flurr_id) ?? 0,
+          userHasLiked: mine.has(r.flurr_id)
+        };
+      });
   }
 
-  private iconForNotificationType(type: string) {
-    if (!type) return 'assets/icons/panel/notification.png';
-    if (type.includes('like')) return 'assets/icons/panel/like.png';
-    if (type.includes('comment')) return 'assets/icons/panel/comment.png';
-    if (type.includes('reply')) return 'assets/icons/panel/comment.png';
-    return 'assets/icons/panel/notification.png';
+  private async loadSuggestionsPanel(uid: string) {
+    await this.friendsService.loadSuggestions(uid);
+    this.friendsSuggestions = this.friendsService
+      .suggestions()
+      .slice(0, 5)
+      .map(u => ({
+        id: u.id,
+        title: u.name,
+        imageUrl: u.avatar || DEFAULT_AVATAR,
+        withSubtitle: true,
+        subtitle: u.mutuals > 0 ? `${u.mutuals} mutual${u.mutuals > 1 ? 's' : ''}` : 'Suggested for you',
+        withIcon: false,
+        withButton: true,
+        buttonText: 'Follow',
+        buttonAction: () => this.followUser(u.id),
+        link: ['/profile', u.id]
+      }));
   }
 
   async followUser(userId: string) {
-    const uid = await this.getUid();
-    if (!uid) return;
-    try {
-      await this.friendsService.sendFollowRequest(userId, uid);
-    } catch {
-      return; // keep the suggestion visible so the user can retry
-    }
-    this.friendsSuggestions = this.friendsSuggestions.filter(u => u.id !== userId);
+    const uid = await this.uid();
+    if (!uid) throw new Error('Not signed in');
+    await this.friendsService.sendFollowRequest(userId, uid);
   }
+}
 
-  private async getUid() {
-    const { data } = await supabase.auth.getSession();
-    return data.session?.user?.id ?? null;
-  }
+const POST_FIELDS = `
+  flurr_id, type, content, date_publish, created_at, poster_id,
+  poster:poster_id(user_id, full_name, avatar_img, email)
+`;
 
-  toggleSortingMethodMenu(event?: Event) {
-    event?.stopPropagation();
-    this.sortingPostsMethodOpen = !this.sortingPostsMethodOpen;
-  }
+function escapeRegex(s: string) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

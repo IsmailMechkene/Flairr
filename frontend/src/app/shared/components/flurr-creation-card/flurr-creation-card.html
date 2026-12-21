@@ -1,17 +1,21 @@
-<div class="flurr-creation-trigger-card">
-  <a routerLink="/profile" aria-label="Your profile">
-    <div class="user-info" id="avatar">
-      <img [src]="user()?.avatarImg || 'assets/icons/post/avatar-img.avif'" alt="" />
-    </div>
-  </a>
-  
-
-  <div class="flurr-container" role="search">
-    <button
-      id="flurr-post-creation-input"
-      type="button"
-      aria-haspopup="dialog"
-      (click)="openFlurrCreationDialog()"
-    >What's on your mind?</button>
+<section class="composer">
+  <div class="composer-top">
+    <a class="composer-avatar" routerLink="/profile" aria-label="Your profile">
+      <img [src]="user()?.avatarImg || 'assets/images/default-profile-picture.png'" alt="" />
+    </a>
+    <button type="button" class="composer-input" aria-haspopup="dialog" (click)="openFlurrCreationDialog()">
+      What’s on your mind{{ firstName() ? ', ' + firstName() : '' }}?
+    </button>
   </div>
-</div>
+  <div class="composer-tools">
+    <button type="button" class="composer-tool" (click)="openFlurrCreationDialog()">
+      <f-icon name="image" [size]="20" class="tint-photo" /><span>Photo / video</span>
+    </button>
+    <button type="button" class="composer-tool" (click)="openJourneyDialog()">
+      <f-icon name="route" [size]="20" class="tint-journey" /><span>New journey</span>
+    </button>
+    <button type="button" class="composer-tool" (click)="openFlurrCreationDialog()">
+      <f-icon name="sparkles" [size]="20" class="tint-mood" /><span>Share progress</span>
+    </button>
+  </div>
+</section>

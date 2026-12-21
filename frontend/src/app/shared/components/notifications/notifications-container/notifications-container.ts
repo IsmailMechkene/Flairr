@@ -1,100 +1,110 @@
-import { Component, computed, input, OnInit, OnDestroy, HostListener } from '@angular/core';
+import { Component, HostListener, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Notification } from '../../../model/notification.type';
-import { Subscription } from 'rxjs';
 import { NotificationsService } from '../../../../core/services/notifications.service';
-import { NgIf } from '@angular/common';
+import { notificationIcon } from '../../../utils/panels';
+import { TimeAgoPipe } from '../../../pipes/time-ago.pipe';
+import { Icon } from '../../../ui/icon';
+import { ToastService } from '../../../ui/toast';
+
+interface Group {
+  label: string;
+  items: Notification[];
+}
 
 @Component({
   selector: 'app-notifications-container',
-  imports: [NgIf],
+  imports: [TimeAgoPipe, Icon],
   templateUrl: './notifications-container.html',
   styleUrl: './notifications-container.css'
 })
-export class NotificationsContainer implements OnInit, OnDestroy {
+export class NotificationsContainer {
+  private notificationsService = inject(NotificationsService);
+  private router = inject(Router);
+  private toast = inject(ToastService);
+
   currentFilter = input<string>('all');
   Notifications = input<Notification[]>([]);
-  openMenuId: string | null = null;
-  
-  private subscription?: Subscription;
+  openMenuId = signal<string | null>(null);
 
-  constructor(
-    private notificationsService: NotificationsService,
-    private router: Router
-  ) {}
+  readonly fallback = 'assets/images/default-profile-picture.png';
 
-  @HostListener('document:click', ['$event'])
-  onDocumentClick(event: Event) {
-    // Only close if a menu is open
-    if (this.openMenuId) {
-      this.openMenuId = null;
-    }
-  }
-
-  async ngOnInit() {
-    this.subscription = this.notificationsService.notifications$.subscribe(
-      notifications => {
-        // Update handled in parent component
-      }
-    );
-  }
-
-  ngOnDestroy() {
-    this.subscription?.unsubscribe();
-  }
-
-  filteredNotifications = computed(() => {
-    const allNotifs = this.Notifications();
+  private filtered = computed(() => {
     const filter = this.currentFilter();
-
-    if (filter === 'all') {
-      return allNotifs;
-    }
-
-    return allNotifs.filter(n => n.status === filter);
+    const all = this.Notifications();
+    return filter === 'all' ? all : all.filter(n => n.status === filter);
   });
 
-  async onNotificationClick(notification: Notification) {
-    if (notification.status === 'unread') {
-      await this.notificationsService.markAsRead(notification.id);
+  /** Today / This week / Earlier, newest first. */
+  groups = computed<Group[]>(() => {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    const today = startOfToday.getTime();
+    const weekAgo = today - 6 * 86_400_000;
+
+    const buckets: Group[] = [
+      { label: 'Today', items: [] },
+      { label: 'This week', items: [] },
+      { label: 'Earlier', items: [] }
+    ];
+    for (const n of this.filtered()) {
+      const t = new Date(n.date).getTime();
+      buckets[t >= today ? 0 : t >= weekAgo ? 1 : 2].items.push(n);
     }
+    return buckets.filter(b => b.items.length);
+  });
 
-    if (notification.flurrId) {
-      this.router.navigate(['/flurr', notification.flurrId]);
-    } else if (notification.type === 'follow' && notification.actorId) {
-      this.router.navigate(['/profile', notification.actorId]);
-    }
+  isEmpty = computed(() => this.filtered().length === 0);
+
+  icon(n: Notification) {
+    return notificationIcon(n.type);
   }
 
-  async deleteNotification(event: Event, notificationId: string) {
-    event.stopPropagation();
-    await this.notificationsService.deleteNotification(notificationId);
-    this.openMenuId = null;
+  @HostListener('document:click')
+  onDocumentClick() {
+    this.openMenuId.set(null);
   }
 
-  getTimeAgo(date: string | Date): string {
-    const now = new Date();
-    const past = new Date(date);
-    const diff = (now.getTime() - past.getTime()) / 1000;
-
-    if (diff < 60) return `${Math.floor(diff)}s`;
-    if (diff < 3600) return `${Math.floor(diff / 60)}m`;
-    if (diff < 86400) return `${Math.floor(diff / 3600)}h`;
-    if (diff < 604800) return `${Math.floor(diff / 86400)}d`;
-
-    const monthsDiff = (now.getFullYear() - past.getFullYear()) * 12 + (now.getMonth() - past.getMonth());
-    if (monthsDiff < 12) return `${monthsDiff}mo`;
-
-    const yearsDiff = now.getFullYear() - past.getFullYear();
-    return `${yearsDiff}y`;
+  @HostListener('document:keydown.escape')
+  onEscape() {
+    this.openMenuId.set(null);
   }
 
-  openOptions(ev: Event, notificationId: string) {
+  async onNotificationClick(n: Notification) {
+    if (n.status === 'unread') this.notificationsService.markAsRead(n.id);
+
+    if (n.flurrId) this.router.navigate(['/flurr', n.flurrId]);
+    else if (n.actorId) this.router.navigate(['/profile', n.actorId]);
+  }
+
+  openProfile(ev: Event, n: Notification) {
     ev.stopPropagation();
-    this.openMenuId = this.openMenuId === notificationId ? null : notificationId;
+    if (n.actorId) this.router.navigate(['/profile', n.actorId]);
   }
 
-  isMenuOpen(notificationId: string): boolean {
-    return this.openMenuId === notificationId;
+  toggleMenu(ev: Event, id: string) {
+    ev.stopPropagation();
+    this.openMenuId.set(this.openMenuId() === id ? null : id);
+  }
+
+  async markRead(ev: Event, n: Notification) {
+    ev.stopPropagation();
+    this.openMenuId.set(null);
+    await this.notificationsService.markAsRead(n.id);
+  }
+
+  async deleteNotification(ev: Event, n: Notification) {
+    ev.stopPropagation();
+    this.openMenuId.set(null);
+    try {
+      await this.notificationsService.deleteNotification(n.id);
+      this.toast.info('Notification deleted.');
+    } catch {
+      this.toast.error('Couldn’t delete the notification.');
+    }
+  }
+
+  onImgError(ev: Event) {
+    (ev.target as HTMLImageElement).src = this.fallback;
   }
 }

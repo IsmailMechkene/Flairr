@@ -1,204 +1,48 @@
-body {
-  margin: 0;
+.panel {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  min-height: 100vh;
+  gap: var(--sp-4);
+  min-width: 0;
+  padding: var(--sp-6);
 }
 
-.layout {
+.head {
   display: flex;
-  justify-content: center;
-  gap: 20px;
-  width: 100%;
-  max-width: 1900px;
-  margin: 0 auto;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sp-3);
 }
 
-main {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: var(--spacing-between-sections);
-    gap: var(--spacing-between-sections);
-    overflow-y: visible;
-    scrollbar-width: thin;
-    max-width: 700px;
-    width: 100%;
+.sub {
+  margin-top: var(--sp-1);
+  color: var(--muted);
 }
 
-nav, aside {
-    top: var(--flairr-header-height);
-    align-self: start;
-    display: flex;
-    flex-direction: column;
-    padding: var(--spacing-between-sections);
-    gap: var(--spacing-between-sections);
-    overflow: hidden;
-    height: auto;
-    position: sticky;
+.sub strong { color: var(--leaf-strong); }
+
+.tip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-5);
+  background: linear-gradient(160deg, #fff 0%, var(--field) 100%);
 }
 
-nav {
-  position: sticky;
+.tip p { color: var(--muted); font-size: var(--text-small); line-height: 1.5; }
+
+.tip-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: var(--sp-1);
+  border-radius: 14px;
+  background: var(--leaf-ink);
+  color: #fff;
 }
 
-@media (max-width: 1600px) {
-  .layout {
-    gap: 0px;
-  }
-  nav, aside{
-    padding: 15px;
-    gap: 15px;
-  }
-  main {
-    padding: 15px 20px;
-  }
-}
-
-
-@media (max-width: 1400px) {
-  .layout {
-    grid-template-columns: 2.5fr 1fr;
-  }
-
-  nav {
-    display: none;
-  }
-
-  aside {
-    padding: 10px;
-    gap: 10px;
-  }
-}
-
-@media (max-width: 1000px) {
-  .layout {
-    grid-template-columns: 1fr;
-  }
-
-  
-  aside {
-    display: none;
-  }
-
-  main {
-    padding: 20px 10px;
-    gap: 20px;
-  }
-}
-
-
-@media (max-height: 850px) {
-  nav {
-    display: none;
-  }
-}
-
-.mark-all-container {
-    width: 660px;
-}
-
-.mark-all-btn {
-    background-color: var(--leaf-ink);
-    color: white;
-    border: none;
-    border-radius: 20px;
-    padding: 10px 20px;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background-color 0.2s;
-}
-
-.mark-all-btn:hover {
-    background-color: #4a7a4e;
-}
-
-/* Loading state */
-.loading-container {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 60px 20px;
-    color: #65676b;
-    background-color: #fff;
-    border-radius: var(--radius-panel);
-    width: 660px;
-    min-height: 200px;
-}
-
-.spinner {
-    width: 40px;
-    height: 40px;
-    border: 4px solid #e0e0e0;
-    border-top-color: #609966;
-    border-radius: 50%;
-    animation: spin 1s linear infinite;
-    margin-bottom: 16px;
-}
-
-@keyframes spin {
-    to { transform: rotate(360deg); }
-}
-
-/* Empty state */
-.empty-state {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 80px 20px;
-    text-align: center;
-    background-color: #fff;
-    border-radius: var(--radius-panel);
-    width: 660px;
-    border: 1px solid rgba(0, 0, 0, 0.25);
-}
-
-.empty-state img {
-    width: 80px;
-    height: 80px;
-    opacity: 0.4;
-    margin-bottom: 16px;
-}
-
-.empty-state p {
-    font-size: 16px;
-    color: #65676b;
-    margin: 0;
-}
-
-/* Empty filtered state (inside container) */
-.empty-filtered-state {
-    padding: 40px 20px;
-    text-align: center;
-    color: #65676b;
-    font-size: 14px;
-}
-
-/* Add hover effect for clickable notifications */
-.notif-container {
-    transition: transform 0.1s ease;
-}
-
-.notif-container:hover {
-    transform: translateX(2px);
-}
-
-/* Make the menu icon more visible on hover */
-.notif-right-container img:hover {
-    opacity: 0.7;
-}
-
-/* Responsive adjustments to match your existing breakpoints */
-@media (max-width: 1000px) {
-    .container,
-    .mark-all-container,
-    .loading-container,
-    .empty-state {
-        width: 100%;
-        max-width: 660px;
-    }
+@media (max-width: 768px) {
+  .panel { padding: var(--sp-4) var(--sp-3); border-radius: var(--radius-item); gap: var(--sp-3); }
+  .head { padding: 0 var(--sp-1); }
 }

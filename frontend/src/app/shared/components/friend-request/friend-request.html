@@ -1,97 +1,60 @@
-<link rel="stylesheet" href="https://use.typekit.net/tjl8ldc.css" />
+<article class="card f-card" [class.is-busy]="busy()">
+  <a class="top" [routerLink]="['/profile', info().id]" [attr.aria-label]="'Open ' + info().name + '’s profile'">
+    <img class="banner" [src]="info().banner || 'assets/images/default-banner.svg'" (error)="onBannerError($event)" alt="" />
+    <img class="avatar" [src]="info().avatar || 'assets/images/default-profile-picture.png'" (error)="onImageError($event)" alt="" />
+  </a>
 
-<div class="profile-card" (click)="goToProfile()">
-  <div class="banner">
-    <img
-      [src]="info().banner"
-      (error)="onBannerError($event)"
-      class="banner-img"
-    />
-    <img
-      [src]="info().avatar"
-      (error)="onImageError($event)"
-      class="profile-img"
-    />
+  <div class="body">
+    <a class="name" [routerLink]="['/profile', info().id]">{{ info().name }}</a>
+    <p class="meta">
+      @if (info().mutuals > 0) {
+        <f-icon name="users" [size]="13" /> {{ info().mutuals }} mutual {{ info().mutuals === 1 ? 'friend' : 'friends' }}
+      } @else {
+        @switch (variab()) {
+          @case (0) { Wants to follow you }
+          @case (1) { Suggested for you }
+          @case (2) { Follows you }
+          @case (3) { You follow them }
+        }
+      }
+    </p>
 
-    <span *ngIf="info().mutuals === 1" class="mutuals">
-      {{ info().mutuals }} mutual friend
-    </span>
-    <span *ngIf="info().mutuals > 1" class="mutuals">
-      {{ info().mutuals }} mutual friends
-    </span>
-  </div>
-
-  <div class="content">
-    <h2 class="name">{{ info().name }}</h2>
-
-    <div class="buttons">
-      <!-- FOLLOW REQUEST -->
-      <button
-        class="Accept"
-        *ngIf="variab() === 0"
-        (click)="$event.stopPropagation(); accept.emit()"
-      >
-        Accept
-      </button>
-
-      <button
-        class="Delete"
-        *ngIf="variab() === 0"
-        (click)="$event.stopPropagation(); reject.emit()"
-      >
-        Reject
-      </button>
-
-      <!-- SUGGESTIONS -->
-      <button
-        class="Accept"
-        *ngIf="variab() === 1"
-        (click)="$event.stopPropagation(); follow.emit()"
-      >
-        Follow
-      </button>
-
-      <button
-        class="Delete"
-        *ngIf="variab() === 1"
-        (click)="$event.stopPropagation(); remove.emit()"
-      >
-        Delete
-      </button>
-
-      <!-- FOLLOWERS -->
-      <button
-        class="Accept"
-        *ngIf="variab() === 2"
-        (click)="onMessage($event)"
-      >
-        Message
-      </button>
-
-      <button
-        class="Delete"
-        *ngIf="variab() === 2"
-        (click)="$event.stopPropagation(); remove.emit()"
-      >
-        Remove
-      </button>
-
-      <!-- FOLLOWING -->
-      <button
-        class="Accept"
-        *ngIf="variab() === 3"
-        (click)="onMessage($event)"
-      >
-        Message
-      </button>
-
-      <button
-        class="Delete"
-        *ngIf="variab() === 3"
-        (click)="$event.stopPropagation(); remove.emit()"
-      >
-        Unfollow
-      </button>
+    <div class="actions">
+      @switch (variab()) {
+        @case (0) {
+          <button type="button" class="f-btn f-btn--sm f-btn--primary" [disabled]="busy()" (click)="accept.emit()">
+            <f-icon name="check" [size]="15" [stroke]="2.4" /> Accept
+          </button>
+          <button type="button" class="f-btn f-btn--sm f-btn--outline" [disabled]="busy()" (click)="reject.emit()">Decline</button>
+        }
+        @case (1) {
+          @if (requested()) {
+            <button type="button" class="f-btn f-btn--sm f-btn--soft" disabled>
+              <f-icon name="check" [size]="15" [stroke]="2.4" /> Requested
+            </button>
+          } @else {
+            <button type="button" class="f-btn f-btn--sm f-btn--primary" [disabled]="busy()" (click)="follow.emit()">
+              <f-icon name="user-plus" [size]="15" /> Follow
+            </button>
+          }
+          <button type="button" class="f-btn f-btn--sm f-btn--outline f-btn--icon" aria-label="Dismiss suggestion" title="Dismiss"
+            [disabled]="busy()" (click)="remove.emit()">
+            <f-icon name="x" [size]="16" />
+          </button>
+        }
+        @case (2) {
+          <button type="button" class="f-btn f-btn--sm f-btn--soft" [disabled]="busy()" (click)="message.emit()">
+            <f-icon name="message" [size]="15" /> Message
+          </button>
+          <button type="button" class="f-btn f-btn--sm f-btn--outline" [disabled]="busy()" (click)="remove.emit()">Remove</button>
+        }
+        @case (3) {
+          <button type="button" class="f-btn f-btn--sm f-btn--soft" [disabled]="busy()" (click)="message.emit()">
+            <f-icon name="message" [size]="15" /> Message
+          </button>
+          <button type="button" class="f-btn f-btn--sm f-btn--outline" [disabled]="busy()" (click)="remove.emit()">Unfollow</button>
+        }
+      }
     </div>
   </div>
-</div>
+</article>

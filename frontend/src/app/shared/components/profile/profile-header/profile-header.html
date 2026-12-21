@@ -1,158 +1,108 @@
-<ng-container *ngIf="effectiveProfile as profile; else emptyTpl">
-  <div id="main-container">
-
-    <!-- Banner -->
-    <div id="banner-image">
-      <img
-        [src]="profile.cover_img || profile.coverImg || 'assets/images/default-banner.svg'"
-        alt="Banner"
-      />
+@if (profile; as p) {
+  <section class="hero f-card">
+    <div class="cover">
+      <img [src]="p.cover_img || p.coverImg || defaultCover" alt="" />
     </div>
 
-    <div id="main-section">
+    <div class="body">
+      <div class="identity">
+        <img class="avatar" [class.square]="isSpaceProfile" [src]="p.avatar_img || p.avatarImg || defaultAvatar" [alt]="name" />
 
-      <!-- Avatar -->
-      <img
-        id="profile-image"
-        [src]="profile.avatar_img || profile.avatarImg || 'assets/images/default-profile-picture.png'"
-        alt="Profile picture"
-      />
-
-      <div id="info-container">
-        <div id="name-a-bio-container">
-
-          <!-- INFO -->
-          <div id="info">
-            <h3>{{ (profile.full_name || profile.fullName) ?? 'Unnamed' }}</h3>
-
-            <!-- Username ONLY for user profiles -->
-            <h4 *ngIf="isUserProfile">
-              @{{ profile.username ?? ((profile.email || '').split('@')[0]) ?? 'handle' }}
-            </h4>
-
-            <p id="bio" *ngIf="profile.bio || profile.description">
-              {{ profile.bio || profile.description }}
-            </p>
-          </div>
-
-          <!-- ACTION BUTTONS -->
-          <div class="action-buttons">
-
-            <!-- ========================= -->
-            <!-- EDIT (OWNER ONLY) -->
-            <!-- ========================= -->
-            <button
-              
-              id="edit-profile-button"
-              *ngIf="isOwnProfile"
-              (click)="openEditProfileDialog()"
-              title="Edit"
-            >
-              <img src="assets/icons/profile/edit.png" alt="edit icon" />
-              Edit
-            </button>
-
-            <!-- ========================= -->
-            <!-- USER PROFILE → MESSAGE -->
-            <!-- ========================= -->
-            <button
-              id="message-button"
-              class="message-btn"
-              *ngIf="isUserProfile && !isOwnProfile"
-              (click)="openMessageDialog()"
-              [disabled]="isLoadingMessage"
-              title="Send a message"
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                <path
-                  d="M21 11.5a8.38 8.38 0 0 1-.9 3.8
-                     8.5 8.5 0 0 1-7.6 4.7
-                     8.38 8.38 0 0 1-3.8-.9L3 21
-                     l1.9-5.7a8.38 8.38 0 0 1-.9-3.8
-                     8.5 8.5 0 0 1 4.7-7.6
-                     8.38 8.38 0 0 1 3.8-.9h.5
-                     a8.48 8.48 0 0 1 8 8v.5z"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-
-              <span *ngIf="!isLoadingMessage">Message</span>
-              <span *ngIf="isLoadingMessage">Opening…</span>
-            </button>
-
-            <!-- SPACE PROFILE → JOIN -->
-            <button
-              id="join-button"
-              *ngIf="isSpaceProfile && !isOwnProfile && !isMember"
-              (click)="joinSpace()"
-              [disabled]="isJoining"
-            >
-              <!-- Example: plus icon -->
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                <line x1="12" y1="5" x2="12" y2="19"></line>
-                <line x1="5" y1="12" x2="19" y2="12"></line>
-              </svg>
-              <span>{{ isJoining ? 'Joining…' : 'Join Space' }}</span>
-            </button>
-
-            <!-- SPACE PROFILE → LEAVE -->
-            <button
-              id="leave-button"
-              *ngIf="isSpaceProfile && !isOwnProfile && isMember"
-              (click)="leaveSpace()"
-              [disabled]="isJoining"
-            >
-              <!-- Example: cross icon -->
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                <line x1="18" y1="6" x2="6" y2="18"></line>
-                <line x1="6" y1="6" x2="18" y2="18"></line>
-              </svg>
-              <span>{{ isJoining ? 'Leaving…' : 'Leave Space' }}</span>
-            </button>
-          </div>
+        <div class="who">
+          <h1 class="name">
+            {{ name }}
+            @if (isSpaceProfile) {
+              <span class="f-chip"><f-icon name="spaces" [size]="12" /> Space</span>
+            }
+          </h1>
+          @if (isUserProfile && handle) {
+            <p class="handle">&#64;{{ handle }}</p>
+          }
+          @if (isSpaceProfile && joined) {
+            <p class="handle"><f-icon name="calendar" [size]="14" /> Created {{ joined }}</p>
+          }
         </div>
 
-        <hr />
+        <div class="actions">
+          @if (isOwnProfile) {
+            <button type="button" class="f-btn f-btn--outline" (click)="openEditProfileDialog()">
+              <f-icon name="edit" [size]="17" /> Edit {{ isSpaceProfile ? 'space' : 'profile' }}
+            </button>
+          }
 
-        <!-- STATS -->
-        <div id="stats-container">
+          @if (isUserProfile && !isOwnProfile) {
+            <button type="button" class="f-btn"
+              [class.f-btn--primary]="followStatus === 'none'"
+              [class.f-btn--soft]="followStatus !== 'none'"
+              [class.is-following]="followStatus !== 'none'"
+              [disabled]="followBusy" (click)="toggleFollow()">
+              @switch (followStatus) {
+                @case ('none') { <f-icon name="user-plus" [size]="17" /> Follow }
+                @case ('pending') { <f-icon name="clock" [size]="17" /> <span class="idle">Requested</span><span class="hover">Cancel</span> }
+                @case ('accepted') { <f-icon name="user-check" [size]="17" /> <span class="idle">Following</span><span class="hover">Unfollow</span> }
+              }
+            </button>
+            <button type="button" class="f-btn f-btn--outline" [disabled]="isLoadingMessage" (click)="openMessageDialog()">
+              <f-icon name="message" [size]="17" /> {{ isLoadingMessage ? 'Opening…' : 'Message' }}
+            </button>
+          }
 
-          <!-- User stats -->
-          <ng-container *ngIf="isUserProfile">
-            <span>
-              <strong>{{ formatFollowerCount(displayedFollowersCount) }}</strong>
-              Followers
-            </span>
+          @if (isSpaceProfile && !isOwnProfile) {
+            @if (isMember) {
+              <button type="button" class="f-btn f-btn--soft is-following" [disabled]="isJoining" (click)="leaveSpace()">
+                <f-icon name="check" [size]="17" />
+                <span class="idle">Joined</span><span class="hover">{{ isJoining ? 'Leaving…' : 'Leave' }}</span>
+              </button>
+            } @else {
+              <button type="button" class="f-btn f-btn--primary" [disabled]="isJoining" (click)="joinSpace()">
+                <f-icon name="plus" [size]="17" [stroke]="2.4" /> {{ isJoining ? 'Joining…' : 'Join space' }}
+              </button>
+            }
+          }
 
-            <span>
-              <strong>{{ formatFollowerCount(displayedFollowingCount) }}</strong>
-              Following
-            </span>
-
-            <span>
-              <strong>{{ formatFollowerCount(flurrsNumber) }}</strong>
-              Flurrs
-            </span>
-          </ng-container>
-
-          <!-- Space stats (optional – safe default) -->
-          <ng-container *ngIf="isSpaceProfile">
-            <span>
-              <strong>{{ formatFollowerCount(profile.membersCount ?? 0) }}</strong>
-              Members
-            </span>
-          </ng-container>
-
+          <button type="button" class="f-btn f-btn--outline f-btn--icon" aria-label="Copy link" title="Copy link" (click)="copyProfileLink()">
+            <f-icon name="link" [size]="18" />
+          </button>
         </div>
       </div>
-    </div>
-  </div>
-</ng-container>
 
-<ng-template #emptyTpl>
-  <div id="main-container" class="empty">
-    <p>Loading profile…</p>
-  </div>
-</ng-template>
+      @if (p.bio || p.description) {
+        <p class="bio">{{ p.bio || p.description }}</p>
+      }
+
+      <div class="stats">
+        @if (isUserProfile) {
+          @if (isOwnProfile) {
+            <a class="stat" routerLink="/friends" [queryParams]="{ tab: 'followers' }">
+              <strong>{{ format(followersCount) }}</strong> Followers
+            </a>
+            <a class="stat" routerLink="/friends" [queryParams]="{ tab: 'following' }">
+              <strong>{{ format(followingCount) }}</strong> Following
+            </a>
+          } @else {
+            <span class="stat">
+              @if (followerFaces.length) {
+                <span class="faces">
+                  @for (f of followerFaces; track f.id) {
+                    <img [src]="f.avatarUrl || defaultAvatar" [alt]="f.name" [title]="f.name" />
+                  }
+                </span>
+              }
+              <strong>{{ format(followersCount) }}</strong> Followers
+            </span>
+            <span class="stat"><strong>{{ format(followingCount) }}</strong> Following</span>
+          }
+          <span class="stat"><strong>{{ format(flurrs) }}</strong> Flurrs</span>
+        }
+        @if (isSpaceProfile) {
+          <span class="stat"><strong>{{ format(p.membersCount ?? 0) }}</strong> Members</span>
+          @if (flurrsCount !== null) {
+            <span class="stat"><strong>{{ format(flurrsCount) }}</strong> Posts</span>
+          }
+        }
+      </div>
+    </div>
+  </section>
+} @else {
+  <f-skeleton variant="profile-header" />
+}

@@ -1,24 +1,56 @@
-<link rel="stylesheet" href="https://use.typekit.net/tjl8ldc.css">
+<section class="sheet" role="dialog" aria-label="Comments">
+  <header class="head">
+    <div>
+      <h2 class="title-dialog">Comments</h2>
+      @if (!loading) {
+        <p class="sub">{{ total }} {{ total === 1 ? 'comment' : 'comments' }}{{ data.authorName ? ' on ' + data.authorName + '’s post' : '' }}</p>
+      }
+    </div>
+    <button type="button" class="f-btn f-btn--ghost f-btn--icon" aria-label="Close comments" (click)="close()">
+      <f-icon name="x" [size]="20" />
+    </button>
+  </header>
 
-<div class="popup-container">
-  <h3>Comments</h3>
-
-  <div *ngIf="comments.length === 0" class="no-comments">
-    <p>No comments yet — be the first to write one!</p>
+  <div class="list" #list>
+    @if (loading) {
+      <f-skeleton variant="row" [count]="4" class="skel" />
+    } @else if (failed) {
+      <div class="f-empty">
+        <span class="f-empty__icon"><f-icon name="info" [size]="26" /></span>
+        <p class="f-empty__title">Couldn’t load comments</p>
+        <button type="button" class="f-btn f-btn--soft" (click)="load()">Try again</button>
+      </div>
+    } @else if (comments.length === 0) {
+      <div class="f-empty">
+        <span class="f-empty__icon"><f-icon name="comment" [size]="26" /></span>
+        <p class="f-empty__title">No comments yet</p>
+        <p>Start the conversation.</p>
+      </div>
+    } @else {
+      <comment-tree
+        [comments]="comments"
+        [currentUser]="data.currentUser"
+        [flurrId]="data.flurrId"
+        (commentAdded)="onReplyAdded($event)"
+      />
+    }
   </div>
 
-  <!-- Pass flurrId to comment-tree, convert null to undefined for type safety -->
-  <comment-tree 
-    [comments]="comments" 
-    [currentUser]="data.currentUser"
-    [flurrId]="flurrId ?? undefined">
-  </comment-tree>
-
-  <div class="add-comment">
-    <textarea [(ngModel)]="text" cols="60" rows="3" placeholder="Add a new comment..."></textarea>
-    <br>
-    <button (click)="addNewRootComment()">Add Comment</button>
-  </div>
-
-  <button class="close-btn" (click)="closePopup()">Close</button>
-</div>
+  <form class="composer" (ngSubmit)="send()">
+    <img class="me" [src]="myAvatar" alt="" />
+    <div class="field">
+      <textarea
+        #composer
+        name="comment"
+        rows="1"
+        [(ngModel)]="text"
+        placeholder="Write a comment…"
+        (keydown)="onKeydown($event)"
+        aria-label="Write a comment"
+      ></textarea>
+      <button type="submit" class="send" [disabled]="!text.trim() || sending" aria-label="Post comment">
+        <f-icon name="send" [size]="18" />
+      </button>
+    </div>
+  </form>
+</section>

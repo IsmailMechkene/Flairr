@@ -1,5 +1,6 @@
-import { NgClass } from '@angular/common';
-import { Component, output } from '@angular/core';
+import { Component, input, output } from '@angular/core';
+
+export type NotificationFilter = 'all' | 'unread' | 'read';
 
 @Component({
   selector: 'app-notifications-selector',
@@ -8,12 +9,17 @@ import { Component, output } from '@angular/core';
   styleUrl: './notifications-selector.css'
 })
 export class NotificationsSelector {
-  modeSignal = output<string>();
-  mode: string = "all";
+  mode = input<NotificationFilter>('all');
+  counts = input<Record<NotificationFilter, number>>({ all: 0, unread: 0, read: 0 });
+  modeSignal = output<NotificationFilter>();
 
-  changeMode(mode: string) {
-    if(this.mode === mode) return
-    this.modeSignal.emit(mode);
-    this.mode = mode;
+  readonly options: { key: NotificationFilter; label: string }[] = [
+    { key: 'all', label: 'All' },
+    { key: 'unread', label: 'Unread' },
+    { key: 'read', label: 'Read' }
+  ];
+
+  changeMode(mode: NotificationFilter) {
+    if (this.mode() !== mode) this.modeSignal.emit(mode);
   }
 }

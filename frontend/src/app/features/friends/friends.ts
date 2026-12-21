@@ -1,235 +1,242 @@
-import { Component, ElementRef, inject, OnInit } from '@angular/core';
-import { CommonModule, NgIf } from '@angular/common';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 
-import { FriendsOptions } from '../../shared/components/friends-options/friends-options';
+import { FriendsOptions, FRIENDS_TABS } from '../../shared/components/friends-options/friends-options';
 import { FriendRequest } from '../../shared/components/friend-request/friend-request';
 import { ConfirmDialog } from './confirm-dialog/confirm-dialog';
-
 import { FriendsService } from '../../core/services/friends.service';
 import { MessagingService } from '../../core/services/messaging.service';
-import { Router, RouterModule } from '@angular/router';
+import { Skeleton } from '../../shared/ui/skeleton';
+import { Icon } from '../../shared/ui/icon';
+import { ToastService } from '../../shared/ui/toast';
+import { FriendsProfile } from '../../shared/model/friends-profile.type';
+
+type ConfirmMode = 'reject' | 'remove' | 'unfollow';
+
+const EMPTY: Record<number, { icon: string; title: string; text: string }> = {
+  0: { icon: 'user-plus', title: 'No follow requests', text: 'When someone asks to follow you, it shows up here.' },
+  1: { icon: 'sparkles', title: 'No suggestions right now', text: 'You’re following everyone we know about. Check back later.' },
+  2: { icon: 'user-check', title: 'No followers yet', text: 'Share posts and join spaces so people can find you.' },
+  3: { icon: 'user-heart', title: 'You’re not following anyone', text: 'Follow people to fill your feed with their posts.' }
+};
 
 @Component({
-    selector: 'app-friends',
-    standalone: true,
-    imports: [
-        FriendRequest,
-        FriendsOptions,
-        CommonModule,
-        ConfirmDialog,
-        RouterModule,
-        NgIf
-    ],
-    templateUrl: './friends.html',
-    styleUrl: './friends.css'
+  selector: 'app-friends',
+  standalone: true,
+  imports: [FriendRequest, FriendsOptions, ConfirmDialog, RouterModule, FormsModule, Skeleton, Icon],
+  templateUrl: './friends.html',
+  styleUrl: './friends.css'
 })
 export class Friends implements OnInit {
+  private friendsService = inject(FriendsService);
+  private messagingService = inject(MessagingService);
+  private router = inject(Router);
+  private route = inject(ActivatedRoute);
+  private toast = inject(ToastService);
+  private destroyRef = inject(DestroyRef);
 
-    private friendsService = inject(FriendsService);
-    private messagingService = inject(MessagingService);
-    private currentUserId!: string;
-    private router = inject(Router);
-    loading: boolean = true;
+  private currentUserId!: string;
 
-    selectedType = 'Follow Request';
-    key = 0;
+  readonly empty = EMPTY;
 
-    list$ = this.friendsService.friendRequests;
+  loading = signal(true);
+  key = signal(0);
+  query = signal('');
+  busyIds = signal<Set<string>>(new Set());
+  dismissed = signal<Set<string>>(new Set());
 
-    // confirm dialog state
-    confirmOpen = false;
-    confirmMode: 'delete' | 'reject' | 'remove' | 'unfollow' | null = null;
-    userToActOn: string | null = null;
+  private lists = [
+    this.friendsService.friendRequests,
+    this.friendsService.suggestions,
+    this.friendsService.followers,
+    this.friendsService.following
+  ];
 
-    constructor(private elementRef: ElementRef<HTMLElement>) { }
+  title = computed(() => FRIENDS_TABS[this.key()].name);
 
-    async ngOnInit() {
-        const user = await this.messagingService.getCurrentUser();
-        if (!user) return;
+  counts = computed<Record<number, number>>(() => ({
+    0: this.lists[0]().length,
+    1: this.lists[1]().filter(p => !this.dismissed().has(p.id)).length,
+    2: this.lists[2]().length,
+    3: this.lists[3]().length
+  }));
 
-        this.currentUserId = user.id;
+  people = computed<FriendsProfile[]>(() => {
+    let list = this.lists[this.key()]();
+    if (this.key() === 1) list = list.filter(p => !this.dismissed().has(p.id));
+    const q = this.query().trim().toLowerCase();
+    return q ? list.filter(p => p.name?.toLowerCase().includes(q)) : list;
+  });
 
-        await Promise.all([
-            this.friendsService.loadSuggestions(user.id),
-            this.friendsService.loadFriendRequests(user.id),
-            this.friendsService.loadFollowers(user.id),
-            this.friendsService.loadFollowing(user.id),
-        ]);
+  // confirm dialog state
+  confirmOpen = false;
+  confirmBusy = false;
+  confirmMode: ConfirmMode | null = null;
+  target: FriendsProfile | null = null;
 
-        this.onFriendOptionSelected({ key: 0, name: 'Follow Request' });
-        this.loading = false;
+  async ngOnInit() {
+    // ?tab=followers etc. selects the tab (links from profile stats).
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(q => {
+      const tab = FRIENDS_TABS.find(t => t.slug === q.get('tab'));
+      if (tab) this.key.set(tab.key);
+    });
+
+    const user = await this.messagingService.getCurrentUser();
+    if (!user) {
+      this.loading.set(false);
+      return;
     }
+    this.currentUserId = user.id;
 
-    get confirmTitle(): string {
-        switch (this.confirmMode) {
-            case 'delete':
-                return 'Remove suggestion';
-            case 'reject':
-                return 'Reject follow request';
-            case 'remove':
-                return 'Remove follower';
-            case 'unfollow':
-                return 'Unfollow user';
-            default:
-                return '';
-        }
+    await Promise.all([
+      this.friendsService.loadSuggestions(user.id),
+      this.friendsService.loadFriendRequests(user.id),
+      this.friendsService.loadFollowers(user.id),
+      this.friendsService.loadFollowing(user.id)
+    ]);
+
+    // No requests waiting: open on suggestions instead of an empty tab.
+    if (!this.route.snapshot.queryParamMap.get('tab') && this.counts()[0] === 0) this.key.set(1);
+    this.loading.set(false);
+  }
+
+  onFriendOptionSelected(option: { key: number }) {
+    this.key.set(option.key);
+    this.query.set('');
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: FRIENDS_TABS[option.key].slug },
+      replaceUrl: true
+    });
+  }
+
+  isBusy(id: string) {
+    return this.busyIds().has(id);
+  }
+
+  private async withBusy(id: string, fn: () => Promise<void>) {
+    this.busyIds.update(s => new Set(s).add(id));
+    try {
+      await fn();
+    } finally {
+      this.busyIds.update(s => {
+        const n = new Set(s);
+        n.delete(id);
+        return n;
+      });
     }
+  }
 
-    get confirmMessage(): string {
-        switch (this.confirmMode) {
-            case 'delete':
-                return 'Are you sure you want to remove this user from your suggestions?';
-            case 'reject':
-                return 'Are you sure you want to reject this follow request?';
-            case 'remove':
-                return 'This user will no longer follow you. Are you sure?';
-            case 'unfollow':
-                return 'You will stop following this user. Are you sure?';
-            default:
-                return '';
-        }
+  async onFollow(p: FriendsProfile) {
+    await this.withBusy(p.id, async () => {
+      try {
+        await this.friendsService.sendFollowRequest(p.id, this.currentUserId);
+        this.toast.success(`Follow request sent to ${p.name}.`);
+      } catch {
+        this.toast.error('Couldn’t send the follow request.');
+      }
+    });
+  }
+
+  async onAccept(p: FriendsProfile) {
+    await this.withBusy(p.id, async () => {
+      try {
+        await this.friendsService.acceptFollowRequest(p.id, this.currentUserId);
+        this.toast.success(`${p.name} now follows you.`);
+        this.friendsService.loadFollowers(this.currentUserId);
+      } catch {
+        this.toast.error('Couldn’t accept the request.');
+      }
+    });
+  }
+
+  dismissSuggestion(p: FriendsProfile) {
+    this.dismissed.update(s => new Set(s).add(p.id));
+    this.toast.info(`${p.name} removed from suggestions.`, {
+      label: 'Undo',
+      run: () =>
+        this.dismissed.update(s => {
+          const n = new Set(s);
+          n.delete(p.id);
+          return n;
+        })
+    });
+  }
+
+  ask(mode: ConfirmMode, p: FriendsProfile) {
+    this.confirmMode = mode;
+    this.target = p;
+    this.confirmOpen = true;
+  }
+
+  onRemoveAction(p: FriendsProfile) {
+    if (this.key() === 1) this.dismissSuggestion(p);
+    else if (this.key() === 2) this.ask('remove', p);
+    else if (this.key() === 3) this.ask('unfollow', p);
+  }
+
+  get confirmTitle(): string {
+    const name = this.target?.name ?? 'this person';
+    switch (this.confirmMode) {
+      case 'reject': return 'Decline request?';
+      case 'remove': return `Remove ${name}?`;
+      case 'unfollow': return `Unfollow ${name}?`;
+      default: return '';
     }
+  }
 
-    onFriendOptionSelected(option: { key: number; name: string }) {
-        this.selectedType = option.name;
-        this.key = option.key;
-
-        switch (option.key) {
-            case 0:
-                this.list$ = this.friendsService.friendRequests;
-                break;
-            case 1:
-                this.list$ = this.friendsService.suggestions;
-                break;
-            case 2:
-                this.list$ = this.friendsService.followers;
-                break;
-            case 3:
-                this.list$ = this.friendsService.following;
-                break;
-        }
+  get confirmMessage(): string {
+    const name = this.target?.name ?? 'They';
+    switch (this.confirmMode) {
+      case 'reject': return `${name} won’t be told, and can ask again later.`;
+      case 'remove': return `${name} will stop following you. They won’t be notified.`;
+      case 'unfollow': return `Their posts will leave your feed. You can follow again anytime.`;
+      default: return '';
     }
+  }
 
-    async onFollow(userId: string) {
-        await this.friendsService.sendFollowRequest(userId, this.currentUserId);
+  get confirmLabel(): string {
+    return this.confirmMode === 'reject' ? 'Decline' : this.confirmMode === 'remove' ? 'Remove' : 'Unfollow';
+  }
+
+  async onConfirmAction() {
+    const p = this.target;
+    if (!p || !this.confirmMode) return;
+
+    this.confirmBusy = true;
+    try {
+      if (this.confirmMode === 'reject') await this.friendsService.rejectFollowRequest(p.id, this.currentUserId);
+      if (this.confirmMode === 'remove') await this.friendsService.removeFollower(p.id, this.currentUserId);
+      if (this.confirmMode === 'unfollow') await this.friendsService.unfollow(p.id, this.currentUserId);
+      this.toast.success(
+        this.confirmMode === 'reject' ? 'Request declined.' : this.confirmMode === 'remove' ? `${p.name} removed.` : `You unfollowed ${p.name}.`
+      );
+    } catch {
+      this.toast.error('That didn’t work. Try again.');
+    } finally {
+      this.confirmBusy = false;
+      this.resetConfirm();
     }
+  }
 
-    // ---------- (popup) DELETE (suggestion) ----------
-    onDelete(userId: string) {
-        this.userToActOn = userId;
-        this.confirmMode = 'delete';
-        this.confirmOpen = true;
-    }
+  resetConfirm() {
+    this.confirmOpen = false;
+    this.confirmMode = null;
+    this.target = null;
+  }
 
-    // ---------- (popup) REJECT (follow request) ----------
-    onReject(userId: string) {
-        this.userToActOn = userId;
-        this.confirmMode = 'reject';
-        this.confirmOpen = true;
-    }
-
-    // ---------- (popup) REMOVE FOLLOWER ----------
-    onRemoveFollower(userId: string) {
-        this.userToActOn = userId;
-        this.confirmMode = 'remove';
-        this.confirmOpen = true;
-    }
-
-    // ---------- (popup) UNFOLLOW ----------
-    onUnfollow(userId: string) {
-        this.userToActOn = userId;
-        this.confirmMode = 'unfollow';
-        this.confirmOpen = true;
-    }
-
-    // ---------- ACCEPT ----------
-    async onAccept(userId: string) {
-        await this.friendsService.acceptFollowRequest(
-            userId,
-            this.currentUserId
-        );
-    }
-
-    // ---------- CONFIRM HANDLER ----------
-    async onConfirmAction() {
-        if (!this.userToActOn || !this.confirmMode) return;
-
-        switch (this.confirmMode) {
-            case 'delete':
-                // For suggestions, just hide it from UI (it will reappear on next load if needed)
-                // Or optionally reload suggestions to refresh the list
-                await this.friendsService.loadSuggestions(this.currentUserId);
-                break;
-
-            case 'reject':
-                await this.friendsService.rejectFollowRequest(
-                    this.userToActOn,
-                    this.currentUserId
-                );
-                break;
-
-            case 'remove':
-                await this.friendsService.removeFollower(
-                    this.userToActOn,
-                    this.currentUserId
-                );
-                break;
-
-            case 'unfollow':
-                await this.friendsService.unfollow(
-                    this.userToActOn,
-                    this.currentUserId
-                );
-                break;
-        }
-
-        this.resetConfirm();
-    }
-
-    onRemoveAction(userId: string) {
-        this.userToActOn = userId;
-
-        switch (this.key) {
-            case 1: // Suggestions
-                this.confirmMode = 'delete';
-                break;
-
-            case 2: // Followers
-                this.confirmMode = 'remove';
-                break;
-
-            case 3: // Following
-                this.confirmMode = 'unfollow';
-                break;
-
-            default:
-                return;
-        }
-
-        this.confirmOpen = true;
-    }
-
-    onCancelAction() {
-        this.resetConfirm();
-    }
-
-    private resetConfirm() {
-        this.confirmOpen = false;
-        this.confirmMode = null;
-        this.userToActOn = null;
-    }
-
-    // ---------- OPEN CHAT ----------
-    async openChat(userId: string) {
-        const convoId = await this.messagingService.findOrCreateConversation(userId);
-
+  async openChat(p: FriendsProfile) {
+    await this.withBusy(p.id, async () => {
+      try {
+        const conversationId = await this.messagingService.findOrCreateConversation(p.id);
         await this.router.navigate(['/messages'], {
-            state: {
-                openConversation: {
-                    id: userId,
-                    conversationId: convoId
-                }
-            }
+          state: { openConversation: { id: p.id, name: p.name, avatar: p.avatar, conversationId } }
         });
-    }
+      } catch {
+        this.toast.error('Couldn’t open the conversation.');
+      }
+    });
+  }
 }

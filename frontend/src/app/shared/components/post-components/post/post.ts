@@ -1,28 +1,61 @@
-// post.ts - COMPREHENSIVE FIX with multiple strategies
-import { Component, ElementRef, Input, OnDestroy, OnInit, EventEmitter, Output, ChangeDetectorRef } from '@angular/core';
-import { CommonModule, NgIf } from '@angular/common';
+import {
+  ChangeDetectorRef,
+  Component,
+  ElementRef,
+  EventEmitter,
+  HostListener,
+  Input,
+  OnInit,
+  Output,
+  inject
+} from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { CommentPopUp } from '../comment-pop-up/comment-pop-up';
-import { CommentTree, CommentNode } from '../comment-tree/comment-tree';
+import { GalleriaModule } from 'primeng/galleria';
+
+import { CommentPopUp, CommentDialogResult } from '../comment-pop-up/comment-pop-up';
+import { CommentTree } from '../comment-tree/comment-tree';
 import { PostInfo } from '../../../model/post/post-info.type';
 import { MediaItem } from '../../../model/post/media-item.type';
-import { supabase } from '../../../../core/supabase/supabase.client'; // adjust path if needed
-import { UserService } from '../../../../core/services/user.service'; // adjust path if needed
+import { supabase } from '../../../../core/supabase/supabase.client';
+import { UserService } from '../../../../core/services/user.service';
 import { FriendsService } from '../../../../core/services/friends.service';
 import { PostDataLoader } from '../../../../core/services/post-data-loader.service';
-import { fetchCommentSubtrees } from '../../../utils/comment-counts';
+import { FeedEventsService } from '../../../../core/services/feed-events.service';
 import { TimeAgoPipe } from '../../../pipes/time-ago.pipe';
-import { GalleriaModule } from 'primeng/galleria';
+import { addRootComment, loadCommentThread } from '../../../utils/comment-thread';
+import { Icon } from '../../../ui/icon';
+import { ToastService } from '../../../ui/toast';
 
 @Component({
   selector: 'app-post',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatDialogModule, CommentTree, NgIf, GalleriaModule, TimeAgoPipe],
+  imports: [
+    FormsModule,
+    RouterLink,
+    MatDialogModule,
+    CommentTree,
+    GalleriaModule,
+    TimeAgoPipe,
+    DatePipe,
+    Icon
+  ],
   templateUrl: './post.html',
   styleUrls: ['./post.css']
 })
-export class Post implements OnInit, OnDestroy {
+export class Post implements OnInit {
+  private host = inject(ElementRef<HTMLElement>);
+  private dialog = inject(MatDialog);
+  private userService = inject(UserService);
+  private friendsService = inject(FriendsService);
+  private loader = inject(PostDataLoader);
+  private feedEvents = inject(FeedEventsService);
+  private toast = inject(ToastService);
+  private router = inject(Router);
+  private cdr = inject(ChangeDetectorRef);
+
   responsiveOptions = [
     { breakpoint: '1024px', numVisible: 5 },
     { breakpoint: '768px', numVisible: 3 },
@@ -30,479 +63,229 @@ export class Post implements OnInit, OnDestroy {
   ];
 
   @Input() post: PostInfo | null = null;
+  /** 1 hides the follow control (own profile, detail page). */
   @Input() show: number = 0;
   @Input() currentUser: { name: string; avatarUrl: string | null } | null = null;
+  /** Detail page: show the whole comment thread inline instead of a preview. */
+  @Input() expandComments = false;
   @Output() postChanged = new EventEmitter<void>();
+  @Output() deleted = new EventEmitter<string>();
 
-  defaultAvatar = 'assets/icons/post/avatar-img.avif';
-  CommentPopUp = CommentPopUp;
+  readonly defaultAvatar = 'assets/images/default-profile-picture.png';
 
-  showComments = false;
+  threadLoading = false;
   showMenu = false;
+  confirmDelete = false;
+  isDeleted = false;
+  likeBurst = false;
   newComment = '';
-  showButton = false;
-  private _outsideClickListener?: (ev: MouseEvent) => void;
+  sendingComment = false;
+  followBusy = false;
 
-  constructor(
-    private host: ElementRef<HTMLElement>,
-    private dialog: MatDialog,
-    private userService: UserService,
-    private friendsService: FriendsService,
-    private loader: PostDataLoader,
-    private cdr: ChangeDetectorRef
-  ) {}
+  /* ---------- derived ---------- */
 
-  // fetch helper that will load flurr media files
-  private async loadPostMedia(): Promise<void> {
-    if (!this.post) return;
-
-    if (this.post.media && this.post.media.length > 0) return; // already supplied by the feed
-
-    try {
-      const flurrId = this.post.id ?? (this.post as any).flurr_id;
-      const files = await this.loader.media(flurrId);
-      if (files.length > 0) {
-        this.post.media = files as MediaItem[];
-      }
-    } catch (err) {
-      console.error('Unexpected error fetching media:', err);
-    }
+  get flurrId(): string {
+    return (this.post as any)?.id ?? (this.post as any)?.flurr_id;
   }
 
-
-  // ----------------------------
-  // Utility helpers
-  // ----------------------------
-  private async getCurrentUid(): Promise<string | null> {
-    try {
-      const u = this.userService.currentUser?.();
-      if (u && (u as any).userID) return (u as any).userID;
-    } catch (e) { /* ignore */ }
-
-    try {
-      const { data } = await supabase.auth.getSession();
-      return data.session?.user?.id ?? null;
-    } catch (err) {
-      console.warn('getCurrentUid error', err);
-      return null;
-    }
+  get posterId(): string | null {
+    const p = this.post as any;
+    return p?.poster?.user_id ?? p?.poster_id ?? p?.author?.id ?? null;
   }
 
-  private normalizeAuthorFromPayload(): void {
-    if (!this.post) return;
-
-    const a = (this.post as any).author;
-    if (a && (a.name || a.full_name || a.user_id)) {
-      if (!a.name && a.full_name) a.name = a.full_name;
-      if (!a.avatarUrl && a.avatar_img) a.avatarUrl = a.avatar_img;
-      return;
-    }
-
-    const posterObj = (this.post as any).poster;
-    if (posterObj && (posterObj.user_id || posterObj.full_name)) {
-      const name = posterObj.full_name ?? (posterObj.email ? posterObj.email.split('@')[0] : 'Unknown');
-      (this.post as any).author = {
-        id: posterObj.user_id ?? posterObj.id,
-        name,
-        avatarUrl: posterObj.avatar_img || posterObj.avatarUrl || this.defaultAvatar,
-        isFollowed: posterObj.isFollowed ?? false
-      };
-      return;
-    }
-
-    const posterId = (this.post as any).poster_id ?? (this.post as any).posterId;
-    if (posterId) {
-      (this.post as any).author = {
-        id: posterId,
-        name: 'Unknown',
-        avatarUrl: this.defaultAvatar,
-        isFollowed: false
-      };
-      return;
-    }
-
-    (this.post as any).author = (this.post as any).author || { 
-      id: null, 
-      name: 'Unknown', 
-      avatarUrl: this.defaultAvatar, 
-      isFollowed: false 
-    };
+  get myId(): string | null {
+    return this.userService.currentUser()?.userID ?? null;
   }
 
-  private async ensureAuthorLoaded(): Promise<void> {
-    if (!this.post) return;
-    const author = (this.post as any).author;
-    if (author && (author.name && author.name !== 'Unknown')) return;
-
-    const posterId = (this.post as any).poster?.user_id ?? 
-                     (this.post as any).poster_id ?? 
-                     (this.post as any).author?.id;
-    if (!posterId) return;
-
-    try {
-      const data = await this.loader.author(posterId);
-      if (!data) return;
-
-      const name = data.full_name ?? (data.email ? data.email.split('@')[0] : 'Unknown');
-      (this.post as any).author = {
-        id: data.user_id,
-        name,
-        avatarUrl: data.avatar_img || this.defaultAvatar,
-        isFollowed: false
-      };
-    } catch (err) {
-      console.error('ensureAuthorLoaded unexpected', err);
-    }
+  get isOwn(): boolean {
+    return !!this.myId && this.myId === this.posterId;
   }
 
-  private async refreshFollowState(): Promise<void> {
-    if (!this.post) return;
-    const posterId = (this.post as any).poster?.user_id ?? 
-                     (this.post as any).poster_id ?? 
-                     this.post.author?.id;
-    if (!posterId) return;
-    const uid = await this.getCurrentUid();
-    if (!uid) return;
-
-    try {
-      const followStatus = await this.loader.followStatus(uid, posterId);
-      (this.post as any).author = (this.post as any).author || {};
-      (this.post as any).author.followStatus = followStatus;
-      (this.post as any).author.isFollowed = followStatus === 'accepted';
-    } catch (err) {
-      console.error('refreshFollowState unexpected', err);
-    }
+  get myAvatar(): string {
+    return this.userService.currentUser()?.avatarImg || this.currentUser?.avatarUrl || this.defaultAvatar;
   }
 
-  private async refreshLikeState(): Promise<void> {
-    if (!this.post) return;
-    const uid = await this.getCurrentUid();
-    if (!uid) return;
-    const flurrId = (this.post as any).id ?? (this.post as any).flurr_id;
-
-    try {
-      (this.post as any).userHasLiked = await this.loader.hasLiked(uid, flurrId);
-    } catch (err) {
-      console.error('refreshLikeState unexpected', err);
-    }
-  }
-
-  private async loadLikeCount(): Promise<void> {
-    if (!this.post) return;
-    const flurrId = (this.post as any).id ?? (this.post as any).flurr_id;
-
-    try {
-      const count = await this.loader.likeCount(flurrId);
-      this.post.reactions = this.post.reactions || {};
-      this.post.reactions['like'] = count;
-    } catch (err) {
-      console.error('loadLikeCount unexpected', err);
-    }
-  }
-
- // Replace your loadComments method in post.ts with this version
-// This includes user_id so reply notifications know who to notify
-
-async loadComments(): Promise<void> {
-  if (!this.post) return;
-  const flurrId = (this.post as any).id ?? (this.post as any).flurr_id;
-
-  console.log('=== loadComments START ===');
-  console.log('Post ID:', flurrId);
-
-  try {
-    // Step 1: Get root comment IDs from flurr_action
-    const { data: actions, error: actionsErr } = await supabase
-      .from('flurr_action')
-      .select('comment_id')
-      .eq('flurr_id', flurrId)
-      .not('comment_id', 'is', null);
-
-    if (actionsErr) {
-      console.warn('loadComments actions error', actionsErr);
-      return;
-    }
-
-    console.log('flurr_action records found:', actions?.length || 0);
-
-    if (!actions || actions.length === 0) {
-      console.log('No comments linked to this post');
-      this.post.comments = [];
-      this.post.commentsCount = 0;
-      return;
-    }
-
-    const rootCommentIds = Array.from(
-      new Set(actions.map((a: any) => a.comment_id).filter(Boolean))
-    );
-    console.log('Root comment IDs:', rootCommentIds);
-
-    // Step 2: Get this post's comment trees only (roots + replies at any depth)
-    let allComments: any[];
-    try {
-      allComments = await fetchCommentSubtrees(supabase, rootCommentIds as string[], `
-        comment_id,
-        content,
-        user_id,
-        suprerior_comment_id,
-        created_at,
-        user:user_id (
-          user_id,
-          full_name,
-          avatar_img,
-          email
-        )
-      `);
-    } catch (commentsErr) {
-      console.warn('loadComments error', commentsErr);
-      return;
-    }
-
-    // Oldest first, as before (the tree is built in this order).
-    allComments.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
-
-    const commentsById = new Map<string, any>();
-    const childrenByParent = new Map<string, any[]>();
-
-    for (const c of allComments) {
-      commentsById.set(c.comment_id, c);
-
-      if (c.suprerior_comment_id) {
-        const siblings = childrenByParent.get(c.suprerior_comment_id) ?? [];
-        siblings.push(c);
-        childrenByParent.set(c.suprerior_comment_id, siblings);
-      }
-    }
-
-    const relevantCommentIds = new Set<string>();
-    const stack = [...rootCommentIds];
-
-    while (stack.length > 0) {
-      const commentId = stack.pop() as string;
-      if (relevantCommentIds.has(commentId) || !commentsById.has(commentId)) {
-        continue;
-      }
-
-      relevantCommentIds.add(commentId);
-
-      const replies = childrenByParent.get(commentId) ?? [];
-      for (const reply of replies) {
-        stack.push(reply.comment_id);
-      }
-    }
-
-    // Step 3: Build comment tree for this post only
-    const commentMap = new Map<string, CommentNode>();
-    const rootComments: CommentNode[] = [];
-
-    // Create all relevant nodes first
-    for (const c of allComments) {
-      if (!relevantCommentIds.has(c.comment_id)) {
-        continue;
-      }
-
-      const user = Array.isArray(c.user) ? c.user[0] : c.user;
-      const authorName = user?.full_name ?? (user?.email ? user.email.split('@')[0] : 'Anonymous');
-      const authorAvatar = user?.avatar_img || this.defaultAvatar;
-
-      const node = new CommentNode(c.content, {
-        name: authorName,
-        avatarUrl: authorAvatar
-      });
-      (node as any).id = c.comment_id;
-      (node as any).userId = c.user_id; // ✅ Store user_id for reply notifications
-      (node.author as any).userId = c.user_id; // ✅ Also store in author object
-
-      commentMap.set(c.comment_id, node);
-    }
-
-    // Build tree structure and count roots + replies for this post only
-    for (const c of allComments) {
-      if (!relevantCommentIds.has(c.comment_id)) {
-        continue;
-      }
-
-      const node = commentMap.get(c.comment_id);
-      if (!node) continue;
-
-      // Check if this is a root comment
-      if (rootCommentIds.includes(c.comment_id)) {
-        rootComments.push(node);
-      } else if (c.suprerior_comment_id) {
-        // This is a reply
-        const parent = commentMap.get(c.suprerior_comment_id);
-        if (parent) {
-          parent.addAnwser(node);
-        }
-      }
-    }
-
-    const totalCommentCount = relevantCommentIds.size;
-    console.log('Built tree:', rootComments.length, 'root,', totalCommentCount, 'total');
-    
-    // CRITICAL: Create NEW array reference to trigger Angular change detection
-    this.post.comments = [...rootComments];
-    this.post.commentsCount = totalCommentCount;
-    
-    // Force change detection
-    this.cdr.detectChanges();
-    
-    console.log('=== loadComments END ===');
-    
-  } catch (err) {
-    console.error('loadComments unexpected error', err);
-  }
-}
-
-  onCommentAdded(count: number = 1): void {
-    if (!this.post || count <= 0) {
-      return;
-    }
-
-    this.post.commentsCount = (this.post.commentsCount ?? 0) + count;
-    this.cdr.detectChanges();
-  }
-
-  async ngOnInit(): Promise<void> {
-    if (typeof document !== 'undefined') {
-      this._outsideClickListener = this.closeMenuOutside.bind(this);
-      document.addEventListener('click', this._outsideClickListener);
-    }
-
-    this.normalizeAuthorFromPayload();
-    const initializers: Promise<void>[] = [
-      this.ensureAuthorLoaded(),
-      this.loadPostMedia(),
-    ];
-
-    if (this.show === 0) {
-      initializers.push(this.refreshFollowState());
-    }
-
-    if ((this.post as any)?.userHasLiked === undefined) {
-      initializers.push(this.refreshLikeState());
-    }
-
-    if (this.post?.reactions?.['like'] === undefined) {
-      initializers.push(this.loadLikeCount());
-    }
-
-    await Promise.all(initializers);
-  }
-
-  ngOnDestroy(): void {
-    if (typeof document !== 'undefined' && this._outsideClickListener) {
-      document.removeEventListener('click', this._outsideClickListener);
-      this._outsideClickListener = undefined;
-    }
-  }
-
-  get firstMedia(): MediaItem | undefined {
-    return this.post?.media && this.post.media.length > 0 ? this.post.media[0] : undefined;
+  get followStatus(): 'none' | 'pending' | 'accepted' {
+    const a = this.post?.author;
+    return a?.followStatus ?? (a?.isFollowed ? 'accepted' : 'none');
   }
 
   get mediaCount(): number {
     return this.post?.media?.length ?? 0;
   }
 
-  async openCommentPopUp() {
-    const flurrId = (this.post as any)?.id ?? (this.post as any)?.flurr_id;
-    
-    console.log('=== Opening Comment Popup ===');
-    console.log('Post ID:', flurrId);
-    console.log('Current comments:', this.post?.commentsCount);
-    console.log('Current user from @Input:', this.currentUser);
-
-    await this.loadComments();
-    
-    // Get current user info if not already available
-    let userInfo = this.currentUser;
-    
-    if (!userInfo) {
-      const uid = await this.getCurrentUid();
-      if (uid) {
-        const { data: userData } = await supabase
-          .from('users')
-          .select('full_name, avatar_img, email')
-          .eq('user_id', uid)
-          .single();
-        
-        if (userData) {
-          userInfo = {
-            name: userData.full_name ?? (userData.email ? userData.email.split('@')[0] : 'User'),
-            avatarUrl: userData.avatar_img || this.defaultAvatar
-          };
-          console.log('Fetched user info:', userInfo);
-        }
-      }
-    }
-    
-    console.log('Opening popup with user:', userInfo);
-    
-    const dialogRef = this.dialog.open(CommentPopUp, {
-      data: { 
-        post: this.post, 
-        currentUser: userInfo,
-        flurrId: flurrId
-      },
-      width: '600px',
-      disableClose: false
-    });
-
-    dialogRef.afterClosed().subscribe(async (result) => {
-      console.log('=== Dialog Closed ===');
-      console.log('Result:', result);
-      
-      if (result?.commentsAdded && result.commentsAdded > 0) {
-        console.log(`${result.commentsAdded} new comment(s) added in popup`);
-        
-        // Strategy 1: If popup returned comments, use them immediately
-        if (result.comments && result.comments.length > 0) {
-          console.log('Using comments from popup:', result.comments.length);
-          this.post!.comments = [...result.comments];
-          this.post!.commentsCount = (this.post!.commentsCount || 0) + result.commentsAdded;
-          this.cdr.detectChanges();
-        }
-        
-        // Strategy 2: Reload from database with a small delay
-        console.log('Reloading from database in 200ms...');
-        await new Promise(resolve => setTimeout(resolve, 200));
-        await this.loadComments();
-        
-        console.log('Final comment count:', this.post?.commentsCount);
-      } else {
-        // No new comments, just reload to be safe
-        await this.loadComments();
-      }
-    });
+  get shownComments() {
+    if (this.expandComments) return this.post?.comments ?? [];
+    return this.latestComment;
   }
 
-  async onReact(type: string) {
-    if (!this.post) return;
-    if (type !== 'like') return;
+  get latestComment() {
+    const list = this.post?.comments;
+    return list && list.length ? [list[list.length - 1]] : [];
+  }
 
-    const flurrId = (this.post as any).id ?? (this.post as any).flurr_id;
-    const uid = await this.getCurrentUid();
-    
-    if (!uid) {
-      alert('You must be logged in to like posts.');
+  /* ---------- lifecycle ---------- */
+
+  async ngOnInit(): Promise<void> {
+    this.normalizeAuthorFromPayload();
+
+    const tasks: Promise<void>[] = [this.ensureAuthorLoaded(), this.loadPostMedia()];
+    if (this.show === 0) tasks.push(this.refreshFollowState());
+    if ((this.post as any)?.userHasLiked === undefined) tasks.push(this.refreshLikeState());
+    if (this.post?.reactions?.['like'] === undefined) tasks.push(this.loadLikeCount());
+    if (this.expandComments) tasks.push(this.loadThread());
+
+    await Promise.all(tasks);
+    this.cdr.markForCheck();
+  }
+
+  /* ---------- loading helpers ---------- */
+
+  private async getCurrentUid(): Promise<string | null> {
+    if (this.myId) return this.myId;
+    try {
+      const { data } = await supabase.auth.getSession();
+      return data.session?.user?.id ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async loadPostMedia(): Promise<void> {
+    if (!this.post || (this.post.media && this.post.media.length > 0)) return;
+    try {
+      const files = await this.loader.media(this.flurrId);
+      if (files.length > 0) this.post.media = files as MediaItem[];
+    } catch (err) {
+      console.error('media load error', err);
+    }
+  }
+
+  private normalizeAuthorFromPayload(): void {
+    if (!this.post) return;
+    const p = this.post as any;
+
+    const a = p.author;
+    if (a && (a.name || a.full_name || a.user_id)) {
+      if (!a.name && a.full_name) a.name = a.full_name;
+      if (!a.avatarUrl && a.avatar_img) a.avatarUrl = a.avatar_img;
+      if (!a.id && a.user_id) a.id = a.user_id;
       return;
     }
 
-    this.post.reactions = this.post.reactions || {};
-    const currentLikes = this.post.reactions['like'] ?? 0;
-    const userHasLiked = !!this.post.userHasLiked;
-
-    if (userHasLiked) {
-      this.post.reactions['like'] = Math.max(currentLikes - 1, 0);
-      this.post.userHasLiked = false;
-    } else {
-      this.post.reactions['like'] = currentLikes + 1;
-      this.post.userHasLiked = true;
+    const poster = p.poster;
+    if (poster && (poster.user_id || poster.full_name)) {
+      p.author = {
+        id: poster.user_id ?? poster.id,
+        name: poster.full_name ?? (poster.email ? poster.email.split('@')[0] : 'Unknown'),
+        avatarUrl: poster.avatar_img || poster.avatarUrl || this.defaultAvatar,
+        isFollowed: poster.isFollowed ?? false
+      };
+      return;
     }
 
+    p.author = { id: p.poster_id ?? p.posterId ?? null, name: 'Unknown', avatarUrl: this.defaultAvatar, isFollowed: false };
+  }
+
+  private async ensureAuthorLoaded(): Promise<void> {
+    const author = this.post?.author;
+    if (!this.post || (author?.name && author.name !== 'Unknown')) return;
+    const posterId = this.posterId;
+    if (!posterId) return;
+
     try {
-      if (userHasLiked) {
+      const data = await this.loader.author(posterId);
+      if (!data) return;
+      this.post.author = {
+        ...this.post.author,
+        id: data.user_id,
+        name: data.full_name ?? (data.email ? data.email.split('@')[0] : 'Unknown'),
+        avatarUrl: data.avatar_img || this.defaultAvatar
+      };
+    } catch (err) {
+      console.error('author load error', err);
+    }
+  }
+
+  private async refreshFollowState(): Promise<void> {
+    const posterId = this.posterId;
+    const uid = await this.getCurrentUid();
+    if (!this.post || !posterId || !uid || posterId === uid) return;
+
+    try {
+      const status = await this.loader.followStatus(uid, posterId);
+      this.post.author = { ...this.post.author, followStatus: status, isFollowed: status === 'accepted' };
+    } catch (err) {
+      console.error('follow state error', err);
+    }
+  }
+
+  private async refreshLikeState(): Promise<void> {
+    const uid = await this.getCurrentUid();
+    if (!this.post || !uid) return;
+    try {
+      this.post.userHasLiked = await this.loader.hasLiked(uid, this.flurrId);
+    } catch (err) {
+      console.error('like state error', err);
+    }
+  }
+
+  private async loadLikeCount(): Promise<void> {
+    if (!this.post) return;
+    try {
+      const count = await this.loader.likeCount(this.flurrId);
+      this.post.reactions = { ...(this.post.reactions || {}), like: count };
+    } catch (err) {
+      console.error('like count error', err);
+    }
+  }
+
+  private async loadThread(): Promise<void> {
+    if (!this.post) return;
+    this.threadLoading = true;
+    try {
+      const { roots, total } = await loadCommentThread(this.flurrId);
+      this.post.comments = roots;
+      this.post.commentsCount = total;
+    } catch (err) {
+      console.error('thread load error', err);
+    } finally {
+      this.threadLoading = false;
+    }
+  }
+
+  /* ---------- likes ---------- */
+
+  async onReact(type: string) {
+    if (!this.post || type !== 'like') return;
+
+    const uid = await this.getCurrentUid();
+    if (!uid) {
+      this.toast.error('Sign in to like posts.');
+      return;
+    }
+
+    const flurrId = this.flurrId;
+    this.post.reactions = this.post.reactions || {};
+    const before = this.post.reactions['like'] ?? 0;
+    const wasLiked = !!this.post.userHasLiked;
+
+    // Optimistic: update now, roll back if the write fails.
+    this.post.userHasLiked = !wasLiked;
+    this.post.reactions['like'] = Math.max(0, before + (wasLiked ? -1 : 1));
+    if (!wasLiked) {
+      this.likeBurst = false;
+      requestAnimationFrame(() => (this.likeBurst = true));
+    }
+
+    const rollback = () => {
+      this.post!.userHasLiked = wasLiked;
+      this.post!.reactions!['like'] = before;
+      this.toast.error('That didn’t go through. Try again.');
+    };
+
+    try {
+      if (wasLiked) {
         const { error } = await supabase
           .from('flurr_action')
           .delete()
@@ -510,184 +293,182 @@ async loadComments(): Promise<void> {
           .eq('flurr_id', flurrId)
           .eq('is_liked', true)
           .is('comment_id', null);
-
-        if (error) {
-          console.error('onReact unlike error', error);
-          this.post.reactions['like'] = currentLikes;
-          this.post.userHasLiked = true;
-        }
+        if (error) rollback();
       } else {
         const { error } = await supabase
           .from('flurr_action')
-          .insert([{ 
-            user_id: uid, 
-            flurr_id: flurrId, 
-            is_liked: true,
-            comment_id: null,
-            acted_at: new Date().toISOString()
-          }]);
-
+          .insert([{ user_id: uid, flurr_id: flurrId, is_liked: true, comment_id: null, acted_at: new Date().toISOString() }]);
         if (error) {
-          console.error('onReact like error', error);
-          this.post.reactions['like'] = currentLikes;
-          this.post.userHasLiked = false;
-        } else {
-          try {
-            const posterId = (this.post as any).poster?.user_id ?? (this.post as any).poster_id;
-            if (posterId && posterId !== uid) {
-              await supabase.from('notifications').insert([{
-                user_id: posterId,
-                actor_id: uid,
-                flurr_id: flurrId,
-                type: 'like',
-                content: 'liked your post',
-                created_at: new Date().toISOString()
-              }]);
-            }
-          } catch (notifErr) {
-            console.warn('Could not create notification:', notifErr);
-          }
+          rollback();
+        } else if (this.posterId && this.posterId !== uid) {
+          supabase
+            .from('notifications')
+            .insert([{ user_id: this.posterId, actor_id: uid, flurr_id: flurrId, type: 'like', content: 'liked your post', created_at: new Date().toISOString() }])
+            .then(() => {}, () => {});
         }
       }
-
-      await this.loadLikeCount();
-      await this.refreshLikeState();
-      
     } catch (err) {
-      console.error('onReact unexpected', err);
-      this.post.reactions['like'] = currentLikes;
-      this.post.userHasLiked = userHasLiked;
+      console.error('like error', err);
+      rollback();
     }
   }
 
-  async onFollow() {
-    if (!this.post) return;
-    const posterId = (this.post as any).poster?.user_id ?? 
-                     (this.post as any).poster_id ?? 
-                     this.post.author?.id;
-    const uid = await this.getCurrentUid();
-    if (!uid || !posterId) return;
+  /* ---------- follow ---------- */
 
-    (this.post as any).author = (this.post as any).author || {};
-    const previousStatus = (this.post as any).author.followStatus ?? ((this.post as any).author.isFollowed ? 'accepted' : 'none');
-    (this.post as any).author.followStatus = 'pending';
-    (this.post as any).author.isFollowed = false;
+  async onFollow() {
+    const posterId = this.posterId;
+    const uid = await this.getCurrentUid();
+    if (!this.post || !uid || !posterId || this.followBusy) return;
+
+    const prev = this.followStatus;
+    this.followBusy = true;
+    this.post.author = { ...this.post.author, followStatus: 'pending', isFollowed: false };
 
     try {
       await this.friendsService.sendFollowRequest(posterId, uid);
+      this.toast.success(`Follow request sent to ${this.post.author.name}.`);
     } catch (err) {
-      console.warn('onFollow error', err);
-      (this.post as any).author.followStatus = previousStatus;
-      (this.post as any).author.isFollowed = previousStatus === 'accepted';
+      console.warn('follow error', err);
+      this.post.author = { ...this.post.author, followStatus: prev, isFollowed: prev === 'accepted' };
+      this.toast.error('Couldn’t send the follow request.');
+    } finally {
+      this.followBusy = false;
     }
   }
 
   async onUnfollow() {
-    if (!this.post) return;
-    const posterId = (this.post as any).poster?.user_id ?? 
-                     (this.post as any).poster_id ?? 
-                     this.post.author?.id;
+    const posterId = this.posterId;
     const uid = await this.getCurrentUid();
-    if (!uid || !posterId) return;
+    if (!this.post || !uid || !posterId || this.followBusy) return;
 
-    const confirmed = confirm(`Unfollow ${this.post.author?.name ?? 'this user'}?`);
-    if (!confirmed) return;
-
-    (this.post as any).author = (this.post as any).author || {};
-    const previousStatus = (this.post as any).author.followStatus ?? ((this.post as any).author.isFollowed ? 'accepted' : 'none');
-    (this.post as any).author.followStatus = 'none';
-    (this.post as any).author.isFollowed = false;
+    const prev = this.followStatus;
+    const name = this.post.author?.name ?? 'this user';
+    this.followBusy = true;
+    this.post.author = { ...this.post.author, followStatus: 'none', isFollowed: false };
 
     try {
       await this.friendsService.unfollow(posterId, uid);
+      this.toast.info(prev === 'pending' ? 'Follow request cancelled.' : `You unfollowed ${name}.`);
       this.postChanged.emit();
     } catch (err) {
-      console.warn('onUnfollow error', err);
-      (this.post as any).author.followStatus = previousStatus;
-      (this.post as any).author.isFollowed = previousStatus === 'accepted';
+      console.warn('unfollow error', err);
+      this.post.author = { ...this.post.author, followStatus: prev, isFollowed: prev === 'accepted' };
+      this.toast.error('Couldn’t update the follow.');
+    } finally {
+      this.followBusy = false;
     }
   }
 
+  /* ---------- comments ---------- */
+
+  onCommentButton() {
+    if (this.expandComments) {
+      (this.host.nativeElement as HTMLElement).querySelector<HTMLInputElement>('.composer-field input')?.focus();
+    } else {
+      this.openCommentPopUp();
+    }
+  }
+
+  openCommentPopUp() {
+    const narrow = typeof window !== 'undefined' && window.innerWidth <= 640;
+    const ref = this.dialog.open<CommentPopUp, any, CommentDialogResult>(CommentPopUp, {
+      data: {
+        flurrId: this.flurrId,
+        posterId: this.posterId,
+        authorName: this.post?.author?.name,
+        currentUser: this.currentUser ?? { name: this.userService.currentUser()?.fullName ?? '', avatarUrl: this.myAvatar }
+      },
+      panelClass: 'flairr-comments-dialog',
+      maxWidth: '100vw',
+      disableClose: true,
+      autoFocus: false,
+      position: narrow ? { bottom: '0' } : undefined
+    });
+
+    ref.afterClosed().subscribe(result => {
+      if (!result || !this.post) return;
+      this.post.comments = [...result.comments];
+      this.post.commentsCount = result.total;
+      this.cdr.markForCheck();
+    });
+  }
+
   async submitComment() {
-    if (!this.newComment.trim() || !this.post) return;
+    const content = this.newComment.trim();
+    if (!content || !this.post || this.sendingComment) return;
+
     const uid = await this.getCurrentUid();
     if (!uid) {
-      alert('You must be logged in to comment.');
+      this.toast.error('Sign in to comment.');
       return;
     }
-    const flurrId = (this.post as any).id ?? (this.post as any).flurr_id;
 
-    const commentContent = this.newComment.trim();
-    this.newComment = '';
-    this.showButton = false;
-    this.showComments = true;
-
+    this.sendingComment = true;
     try {
-      const { data: commentRow, error: insertErr } = await supabase
-        .from('comments')
-        .insert([{ 
-          content: commentContent, 
-          user_id: uid,
-          suprerior_comment_id: null,
-          created_at: new Date().toISOString()
-        }])
-        .select()
-        .single();
-
-      if (insertErr) {
-        console.error('submitComment insert error', insertErr);
-        alert('Failed to post comment: ' + insertErr.message);
-        return;
-      }
-
-      const commentId = commentRow.comment_id;
-
-      const { error: linkErr } = await supabase
-        .from('flurr_action')
-        .insert([{ 
-          user_id: uid, 
-          flurr_id: flurrId, 
-          comment_id: commentId,
-          is_liked: false,
-          acted_at: new Date().toISOString()
-        }]);
-
-      if (linkErr) {
-        console.error('submitComment link error', linkErr);
-        const { error: rollbackErr } = await supabase
-          .from('comments')
-          .delete()
-          .eq('comment_id', commentId);
-
-        if (rollbackErr) {
-          console.error('submitComment rollback error', rollbackErr);
-        }
-
-        alert('Failed to link comment to the post: ' + linkErr.message);
-        return;
-      } else {
-        try {
-          const posterId = (this.post as any).poster?.user_id ?? (this.post as any).poster_id;
-          if (posterId && posterId !== uid) {
-            await supabase.from('notifications').insert([{
-              user_id: posterId,
-              actor_id: uid,
-              flurr_id: flurrId,
-              type: 'comment',
-              content: 'commented on your post',
-              created_at: new Date().toISOString()
-            }]);
-          }
-        } catch (notifErr) {
-          console.warn('Could not create notification:', notifErr);
-        }
-      }
-
-      await this.loadComments();
-
+      const node = await addRootComment(this.flurrId, uid, content, this.posterId);
+      this.post.comments = [...(this.post.comments ?? []), node];
+      this.post.commentsCount = (this.post.commentsCount ?? 0) + 1;
+      this.newComment = '';
     } catch (err) {
-      console.error('submitComment unexpected', err);
-      alert('An error occurred while posting your comment.');
+      console.error('comment error', err);
+      this.toast.error('Your comment couldn’t be posted. Try again.');
+    } finally {
+      this.sendingComment = false;
+    }
+  }
+
+  onCommentAdded(count: number = 1): void {
+    if (!this.post || count <= 0) return;
+    this.post.commentsCount = (this.post.commentsCount ?? 0) + count;
+  }
+
+  /* ---------- menu actions ---------- */
+
+  toggleMenu(event?: MouseEvent) {
+    event?.stopPropagation();
+    this.showMenu = !this.showMenu;
+    this.confirmDelete = false;
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent) {
+    if (this.showMenu && !this.host.nativeElement.contains(event.target as Node)) {
+      this.showMenu = false;
+      this.confirmDelete = false;
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape() {
+    this.showMenu = false;
+    this.confirmDelete = false;
+  }
+
+  private get postUrl(): string {
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    return `${origin}/flurr/${this.flurrId}`;
+  }
+
+  async copyLink() {
+    this.showMenu = false;
+    try {
+      await navigator.clipboard.writeText(this.postUrl);
+      this.toast.success('Link copied.');
+    } catch {
+      this.toast.error('Couldn’t copy the link.');
+    }
+  }
+
+  async share() {
+    const nav = typeof navigator !== 'undefined' ? (navigator as any) : null;
+    if (nav?.share) {
+      try {
+        await nav.share({ title: `${this.post?.author?.name ?? 'A'} post on Flairr`, url: this.postUrl });
+      } catch {
+        /* the user closed the share sheet */
+      }
+    } else {
+      await this.copyLink();
     }
   }
 
@@ -695,64 +476,75 @@ async loadComments(): Promise<void> {
     if (!this.post) return;
     this.post.isHidden = true;
     this.showMenu = false;
+    this.toast.info('Post hidden.', { label: 'Undo', run: () => this.restorePost() });
   }
 
   restorePost() {
-    if (!this.post) return;
-    this.post.isHidden = false;
+    if (this.post) this.post.isHidden = false;
   }
 
   blockUser() {
     if (!this.post) return;
-    const confirmed = confirm(`Block user ${this.post.author?.name ?? 'user'}?`);
-    if (!confirmed) {
-      this.showMenu = false;
-      return;
-    }
+    const name = this.post.author?.name ?? 'this user';
     this.post.author.isBlocked = true;
     this.post.isHidden = true;
     this.showMenu = false;
+    this.toast.info(`You won’t see this post from ${name}.`, {
+      label: 'Undo',
+      run: () => {
+        this.post!.author.isBlocked = false;
+        this.restorePost();
+      }
+    });
   }
 
   reportPost() {
     if (!this.post) return;
-    prompt('Please enter a short reason for reporting this post (optional):');
     this.post.isReported = true;
     this.showMenu = false;
-    alert('Thank you — the post has been reported.');
+    this.toast.success('Thanks for reporting. We’ll take a look.');
   }
 
-  toggleComments() { this.showComments = !this.showComments; }
-  toggleButton() { this.showButton = this.newComment.trim() !== ''; }
-  onCommentBlur() { 
-    if (!this.newComment.trim()) {
-      this.showComments = false; 
+  async deletePost() {
+    if (!this.isOwn) return;
+    this.showMenu = false;
+    this.confirmDelete = false;
+
+    const { error } = await supabase.from('flurrs').delete().eq('flurr_id', this.flurrId).eq('poster_id', this.myId!);
+    if (error) {
+      console.error('delete error', error);
+      this.toast.error('Couldn’t delete the post.');
+      return;
     }
+
+    this.isDeleted = true;
+    this.toast.success('Post deleted.');
+    this.deleted.emit(this.flurrId);
+    this.feedEvents.flurrDeleted.next(this.flurrId);
   }
 
-  closeMenuOutside(event: MouseEvent) {
-    if (!this.showMenu) return;
-    const hostEl = this.host.nativeElement;
-    if (!hostEl.contains(event.target as Node)) {
-      this.showMenu = false;
-    }
-  }
+  /* ---------- text ---------- */
 
   formatHashtags(text?: string): string {
     if (!text) return '';
     const escaped = text
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
-    return escaped.replace(/(#[\w_-]+)/g, '<a class="hashtag" href="#">$1</a>');
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+    return escaped.replace(/(^|\s)#([\p{L}\p{N}_-]+)/gu, '$1<span class="hashtag">#$2</span>');
   }
 
-  toggleMenu(event?: MouseEvent) {
-    if (event) event.stopPropagation();
-    this.showMenu = !this.showMenu;
+  /** Hashtags open Explore filtered by that tag, as an in-app navigation. */
+  onTextClick(ev: Event) {
+    const el = (ev.target as HTMLElement).closest('.hashtag') as HTMLElement | null;
+    const tag = el?.textContent?.replace(/^#/, '').trim();
+    if (!tag) return;
+    ev.preventDefault();
+    this.router.navigate(['/explore'], { queryParams: { tag } });
   }
 
-
-
-  
+  onImgError(ev: Event) {
+    (ev.target as HTMLImageElement).src = this.defaultAvatar;
+  }
 }

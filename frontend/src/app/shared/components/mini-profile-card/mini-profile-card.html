@@ -1,72 +1,37 @@
-<!-- src/app/shared/components/mini-profile-card/mini-profile-card.html -->
-<ng-container *ngIf="userService.currentUser() as user; else guestTpl">
-  <div class="profile-card">
-    <!-- Banner -->
-    <div class="banner">
-      <img
-        [src]="user.coverImg || 'assets/images/default-banner.svg'"
-        alt="Banner"
-        class="banner-img"
-      />
-      <img
-        [src]="user.avatarImg || 'assets/images/default-profile-picture.png'"
-        alt="Profile"
-        class="profile-img"
-      />
-    </div>
+@if (user(); as u) {
+  <section class="card f-card">
+    <a class="banner" [routerLink]="['/profile', u.userID]" aria-label="Open your profile">
+      <img class="banner-img" [src]="u.coverImg || 'assets/images/default-banner.svg'" alt="" />
+      <img class="avatar" [src]="u.avatarImg || 'assets/images/default-profile-picture.png'" alt="" />
+    </a>
 
-    <!-- Info -->
-    <div class="content">
-      <h2 class="name">{{ user.fullName || 'Unnamed' }}</h2>
-      <p class="handle">@{{ user.email ? (user.email.split('@')[0]) : 'handle' }}</p>
+    <div class="body">
+      <h2 class="name">{{ u.fullName || 'Unnamed' }}</h2>
+      @if (handle()) {
+        <p class="handle">&#64;{{ handle() }}</p>
+      }
+      @if (u.bio) {
+        <p class="bio">{{ u.bio }}</p>
+      }
 
       <div class="stats">
-        <div>
-          <p class="stat-number" [class.loading]="isLoading">{{ displayFlurrsCount }}</p>
-          <p class="stat-label">Flurrs</p>
-        </div>
-        <div>
-          <p class="stat-number" [class.loading]="isLoading">{{ displayFollowersCount }}</p>
-          <p class="stat-label">Followers</p>
-        </div>
-        <div>
-          <p class="stat-number" [class.loading]="isLoading">{{ displayFollowingCount }}</p>
-          <p class="stat-label">Following</p>
-        </div>
-      </div>
-      <button class="profile-btn" [routerLink]="['/profile', user.userID]">My Profile</button>
-    </div>
-  </div>
-</ng-container>
-
-<ng-template #guestTpl>
-  <div class="profile-card">
-    <!-- Banner -->
-    <div class="banner">
-      <img src="assets/images/default-banner.svg" alt="Banner" class="banner-img" />
-      <img src="assets/images/default-profile-picture.png" alt="Profile" class="profile-img" />
-    </div>
-
-    <div class="content">
-      <h2 class="name">Guest</h2>
-      <p class="handle">@guest</p>
-
-      <div class="stats">
-        <div>
-          <p class="stat-number">0</p>
-          <p class="stat-label">Flurrs</p>
-        </div>
-        <div>
-          <p class="stat-number">0</p>
-          <p class="stat-label">Followers</p>
-        </div>
-        <div>
-          <p class="stat-number">0</p>
-          <p class="stat-label">Following</p>
-        </div>
+        <a [routerLink]="['/profile', u.userID]">
+          <strong>{{ flurrs() }}</strong>
+          <span>Flurrs</span>
+        </a>
+        <a routerLink="/friends" [queryParams]="{ tab: 'followers' }">
+          <strong>{{ followers() }}</strong>
+          <span>Followers</span>
+        </a>
+        <a routerLink="/friends" [queryParams]="{ tab: 'following' }">
+          <strong>{{ following() }}</strong>
+          <span>Following</span>
+        </a>
       </div>
 
-      <button class="profile-btn" routerLink="/signin">Log in</button>
+      <a class="f-btn f-btn--primary f-btn--block" [routerLink]="['/profile', u.userID]">View profile</a>
     </div>
-  </div>
-</ng-template>
+  </section>
+} @else {
+  <f-skeleton variant="profile-card" />
+}

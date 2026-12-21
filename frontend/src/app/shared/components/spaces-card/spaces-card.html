@@ -1,44 +1,55 @@
-<div class="container">
-  <div class="header">
-    <h3>Spaces</h3>    
-    <img src="./assets/icons/spaces-card/settings.png" alt="settings icon" title="settings">
-  </div>
+<section class="card f-card">
+  <header class="head">
+    <h2 class="title-panel">Spaces</h2>
+    <button type="button" class="f-btn f-btn--soft f-btn--sm" (click)="openSpaceCreationDialog()">
+      <f-icon name="plus" [size]="16" [stroke]="2.4" /> New
+    </button>
+  </header>
 
-  <div class="search-wrap">
-    <div class="search-container">
-      <input id="search-input" type="text" placeholder="Search spaces" aria-label="Search" />
-      <i class="fa fa-magnifying-glass"></i>
-    </div>
-  </div>
+  <nav class="tabs" aria-label="Spaces views">
+    @for (t of tabs; track t.key) {
+      <button type="button" class="tab" [class.is-active]="t.key === active" [attr.aria-current]="t.key === active ? 'page' : null"
+        (click)="select(t.key)">
+        <span class="tab-icon"><f-icon [name]="t.icon" [size]="19" /></span>
+        {{ t.name }}
+      </button>
+    }
+  </nav>
 
-  <div class="spaces-types">
-    <div *ngFor="let spaceType of spacesTypes"
-         [class.active]="spaceType.key === activeSpaceTypeKey"
-         (click)="setActiveSpaceType(spaceType.key)">
-      <div class="icon-wrap" [class.active]="spaceType.key === activeSpaceTypeKey">
-        <img [src]="spaceType.key === activeSpaceTypeKey ? spaceType.activeIconUrl : spaceType.iconUrl" />
-      </div>
-      <span>{{ spaceType.name }}</span>
-    </div>
-  </div>
+  <div class="divider"></div>
 
-  <button class="profile-btn" (click)="openSpaceCreationDialog()">
-    <img src="./assets/icons/spaces-card/plus-math.png" alt="">
-    <span>Create new space</span>
-  </button>
-  <hr>
-
-  <div class="joined-spaces-header">
+  <div class="joined-head">
     <h3>{{ title }}</h3>
-    <a href="#" title="See all {{ title }}">See all</a>
+    @if (items.length) {
+      <span class="count">{{ items.length }}</span>
+    }
   </div>
 
-  <div class="joined-spaces-container">
-    <h4 *ngIf="items.length === 0" id="no-items-message">
-      {{ noItemsMessage }}
-    </h4>
-    <div class="items-container">
-      <app-item-panel *ngFor="let item of items" [info]="item"></app-item-panel>
+  @if (items.length > 3) {
+    <label class="search">
+      <f-icon name="search" [size]="16" />
+      <span class="sr-only">Search your spaces</span>
+      <input type="search" [(ngModel)]="query" placeholder="Search your spaces" />
+    </label>
+  }
+
+  @if (loading) {
+    <f-skeleton variant="row" [count]="3" class="skel" />
+  } @else if (!items.length) {
+    <p class="empty">{{ noItemsMessage }}</p>
+  } @else if (!filtered.length) {
+    <p class="empty">No spaces match “{{ query.trim() }}”.</p>
+  } @else {
+    <div class="list">
+      @for (item of visible; track item.id) {
+        <app-item-panel [info]="item" />
+      }
     </div>
-  </div>
-</div>
+    @if (!query.trim() && items.length > collapsedCount) {
+      <button type="button" class="more" (click)="expanded = !expanded">
+        {{ expanded ? 'Show less' : 'Show all ' + items.length }}
+        <f-icon name="chevron-down" [size]="15" [class.flip]="expanded" />
+      </button>
+    }
+  }
+</section>

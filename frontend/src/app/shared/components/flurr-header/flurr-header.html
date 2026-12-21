@@ -1,124 +1,157 @@
-<header class="site-header" role="banner">
-  <div class="left">
-    <div class="logo">Flairr.</div>
+<header class="bar" role="banner">
+  <div class="start">
+    <a class="logo" routerLink="/" aria-label="Flairr home">Flairr.</a>
 
-    <div class="search-wrap">
-      <div class="search-container" role="search">
+    <div class="search" [class.is-mobile-open]="mobileSearch()" role="search">
+      <button type="button" class="search-back" aria-label="Close search" (click)="closeSearch(true)">
+        <f-icon name="arrow-left" [size]="20" />
+      </button>
+      <label class="search-field">
+        <f-icon name="search" [size]="18" class="search-icon" />
+        <span class="sr-only">Search people and spaces</span>
         <input
           #searchInput
-          id="search-input"
-          type="text"
+          type="search"
           name="flairr-search"
-          autocomplete="new-password"
+          autocomplete="off"
           autocorrect="off"
           autocapitalize="off"
           spellcheck="false"
-          placeholder="Search users or spaces"
-          (focus)="openSearch()"
-          (input)="onSearch($event)"
+          placeholder="Search people and spaces"
+          role="combobox"
+          aria-controls="search-results"
+          [attr.aria-expanded]="searchOpen() && !!query().trim()"
+          (focus)="searchOpen.set(true)"
+          (input)="onSearchInput(searchInput.value)"
+          (keydown)="onSearchKeydown($event)"
         />
+      </label>
 
-        <i class="fa fa-magnifying-glass"></i>
-      </div>
-
-      <!-- DROPDOWN -->
-      <div class="search-dropdown" *ngIf="searchOpen" (click)="$event.stopPropagation()">
-        <div *ngIf="loading" class="search-loading">Searching…</div>
-
-        <ng-container *ngIf="!loading">
-          <!-- USERS -->
-          <div class="search-group" *ngIf="users.length">
-            <div class="search-title">Users</div>
-
-            <div class="search-item" *ngFor="let user of users" (click)="goToUser(user.user_id)">
-              <img [src]="user.avatar_img || defaultAvatar" />
-              <span>{{ user.full_name }}</span>
-            </div>
-          </div>
-
-          <!-- SPACES -->
-          <div class="search-group" *ngIf="spaces.length">
-            <div class="search-title">Spaces</div>
-
-            <div
-              class="search-item"
-              *ngFor="let space of spaces"
-              (click)="goToSpace(space.space_id)"
-            >
-              <img [src]="space.avatar_img || defaultSpace" />
-              <span>{{ space.space_name }}</span>
-            </div>
-          </div>
-
-          <div class="search-empty" *ngIf="!users.length && !spaces.length">No results found</div>
-        </ng-container>
-      </div>
+      @if (searchOpen() && query().trim()) {
+        <div class="results" id="search-results" role="listbox">
+          @if (searching() && !results().length) {
+            @for (i of [0, 1, 2]; track i) {
+              <div class="result-skel">
+                <div class="f-skel" style="width:36px;height:36px;border-radius:50%"></div>
+                <div class="f-skel" style="height:12px;width:55%;border-radius:6px"></div>
+              </div>
+            }
+          } @else if (!results().length) {
+            <p class="results-empty">No people or spaces match “{{ query().trim() }}”.</p>
+          } @else {
+            @if (users().length) {
+              <p class="results-label">People</p>
+              @for (r of users(); track r.id) {
+                <button type="button" role="option" class="result" [class.is-active]="indexOf(r) === highlighted()"
+                  [attr.aria-selected]="indexOf(r) === highlighted()" (mouseenter)="highlighted.set(indexOf(r))" (click)="go(r)">
+                  <img [src]="r.avatar || defaultAvatar" alt="" />
+                  <span>{{ r.name }}</span>
+                  <f-icon name="chevron-right" [size]="16" class="result-go" />
+                </button>
+              }
+            }
+            @if (spaces().length) {
+              <p class="results-label">Spaces</p>
+              @for (r of spaces(); track r.id) {
+                <button type="button" role="option" class="result" [class.is-active]="indexOf(r) === highlighted()"
+                  [attr.aria-selected]="indexOf(r) === highlighted()" (mouseenter)="highlighted.set(indexOf(r))" (click)="go(r)">
+                  <img [src]="r.avatar || defaultAvatar" alt="" class="square" />
+                  <span>{{ r.name }}</span>
+                  <f-icon name="chevron-right" [size]="16" class="result-go" />
+                </button>
+              }
+            }
+          }
+        </div>
+      }
     </div>
   </div>
 
-  <nav class="center" role="navigation" aria-label="Main navigation">
-    <button
-      *ngFor="let item of items; let i = index"
-      class="icon-item"
-      [class.active]="activeKey === item.key"
-      [attr.aria-pressed]="activeKey === item.key"
-      (click)="toggle(item.key, $event)"
-      (keydown)="onKeydown($event, i)"
-      type="button"
-      [attr.title]="item.label"
-      [routerLink]="item.key === 'home' ? ['/'] : ['/', item.key]"
-    >
-      <span class="icon-bubble" aria-hidden="true">
-        <img
-          [src]="'/assets/icons/header/' + item.key + '.svg'"
-          [attr.alt]="item.label"
-          width="30"
-          height="30"
-        />
-      </span>
-      <span class="icon-label">{{ item.label }}</span>
-    </button>
+  <nav class="center" aria-label="Main">
+    @for (item of nav; track item.key) {
+      <a
+        class="nav-item"
+        [routerLink]="item.link"
+        routerLinkActive="is-active"
+        [routerLinkActiveOptions]="{ exact: item.exact }"
+        [attr.title]="item.label"
+        #rla="routerLinkActive"
+        [attr.aria-current]="rla.isActive ? 'page' : null"
+      >
+        <f-icon [name]="item.icon" [size]="22" />
+        <span>{{ item.label }}</span>
+      </a>
+    }
   </nav>
 
-  <div class="right">
-    <a routerLink="/notifications">
-      <img src="assets/icons/header/notifications.svg" alt="notifications-icon" />
-    </a>
-    <a [routerLink]="['/messages']" routerLinkActive="active" aria-label="Messages">
-      <img src="assets/icons/header/messages.svg" alt="messages-icon" />
+  <div class="end">
+    <button type="button" class="icon-btn only-mobile" aria-label="Search" (click)="openMobileSearch(); $event.stopPropagation()">
+      <f-icon name="search" [size]="22" />
+    </button>
+
+    <a class="icon-btn" routerLink="/notifications" routerLinkActive="is-active" aria-label="Notifications" title="Notifications">
+      <f-icon name="bell" [size]="22" />
+      @if (unread() > 0) {
+        <span class="f-badge dot-badge">{{ unread() > 9 ? '9+' : unread() }}</span>
+      }
     </a>
 
-    <div class="avatar-wrap" title="Profile" (click)="$event.stopPropagation()">
-      <img
-        class="avatar-img"
-        [src]="userAvatar"
-        alt="User avatar"
-        [routerLink]="['/profile', userId]"
-      />
+    <a class="icon-btn hide-mobile" routerLink="/messages" routerLinkActive="is-active" aria-label="Messages" title="Messages">
+      <f-icon name="message" [size]="22" />
+    </a>
 
+    <div class="account">
       <button
-        class="avatar-toggle"
         type="button"
-        aria-haspopup="true"
-        [attr.aria-expanded]="profileOpen"
-        (click)="toggleProfile($event)"
-        aria-label="Open profile menu"
+        class="account-btn"
+        aria-haspopup="menu"
+        [attr.aria-expanded]="menuOpen()"
+        aria-label="Account menu"
+        (click)="toggleMenu($event)"
       >
-        <svg width="15" height="15" viewBox="0 0 24 24">
-          <path
-            d="M6 9l6 6 6-6"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
+        <img [src]="avatar()" alt="" />
+        <f-icon name="chevron-down" [size]="15" class="account-caret" [class.flip]="menuOpen()" />
       </button>
 
-      <div class="avatar-menu" *ngIf="profileOpen" role="menu" (click)="$event.stopPropagation()">
-        <a role="menuitem" routerLink="/profile">Profile</a>
-        <a role="menuitem" (click)="openLogoutDialog()">Log out</a>
-      </div>
+      @if (menuOpen()) {
+        <div class="f-menu account-menu" role="menu">
+          <a class="account-card" role="menuitem" [routerLink]="['/profile']" (click)="menuOpen.set(false)">
+            <img [src]="avatar()" alt="" />
+            <span>
+              <strong>{{ user()?.fullName || 'Your profile' }}</strong>
+              <small>View your profile</small>
+            </span>
+          </a>
+          <div class="f-menu__sep"></div>
+          <a class="f-menu__item" role="menuitem" routerLink="/friends" (click)="menuOpen.set(false)">
+            <f-icon name="users" [size]="18" /> Friends
+          </a>
+          <a class="f-menu__item" role="menuitem" routerLink="/messages" (click)="menuOpen.set(false)">
+            <f-icon name="message" [size]="18" /> Messages
+          </a>
+          <a class="f-menu__item" role="menuitem" routerLink="/notifications" (click)="menuOpen.set(false)">
+            <f-icon name="bell" [size]="18" /> Notifications
+          </a>
+          <div class="f-menu__sep"></div>
+          <button type="button" class="f-menu__item f-menu__item--danger" role="menuitem" (click)="openLogoutDialog()">
+            <f-icon name="logout" [size]="18" /> Log out
+          </button>
+        </div>
+      }
     </div>
   </div>
 </header>
+
+<!-- Phones: primary navigation moves to a bottom tab bar, within thumb reach. -->
+<nav class="tabbar" aria-label="Main">
+  @for (item of nav; track item.key) {
+    <a [routerLink]="item.link" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: item.exact }">
+      <f-icon [name]="item.icon" [size]="22" />
+      <span>{{ item.label }}</span>
+    </a>
+  }
+  <a routerLink="/messages" routerLinkActive="is-active">
+    <f-icon name="message" [size]="22" />
+    <span>Messages</span>
+  </a>
+</nav>

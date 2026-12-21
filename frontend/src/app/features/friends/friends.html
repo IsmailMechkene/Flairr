@@ -1,42 +1,67 @@
-<div class="layout">
-  <nav style="width: fit-content">
-    <app-friends-options (selectedOption)="onFriendOptionSelected($event)"></app-friends-options>
-  </nav>
+<div class="f-page f-page--wide friends-page">
+  <aside class="f-rail f-rail--left">
+    <app-friends-options [active]="key()" [counts]="counts()" (selectedOption)="onFriendOptionSelected($event)" />
+  </aside>
 
-  <main style="width: fit-content">
-    <div class="request-container">
-      <span>{{ selectedType }}</span>
-
-      <div class="request-row">
-        <app-friend-request
-          *ngFor="let r of list$()"
-          [info]="r"
-          [variab]="key"
-          (follow)="onFollow(r.id)"
-          (accept)="onAccept(r.id)"
-          (reject)="onReject(r.id)"
-          (remove)="onRemoveAction(r.id)"
-          (message)="openChat(r.id)"
-        >
-        </app-friend-request>
+  <main class="panel f-card">
+    <header class="head">
+      <div>
+        <h1 class="title-page">{{ title() }}</h1>
+        @if (!loading()) {
+          <p class="sub">{{ counts()[key()] }} {{ counts()[key()] === 1 ? 'person' : 'people' }}</p>
+        }
       </div>
-    </div>
+      @if (counts()[key()] > 6) {
+        <label class="search">
+          <f-icon name="search" [size]="17" />
+          <span class="sr-only">Search {{ title() }}</span>
+          <input type="search" [ngModel]="query()" (ngModelChange)="query.set($event)" [placeholder]="'Search ' + title().toLowerCase()" />
+        </label>
+      }
+    </header>
+
+    @if (loading()) {
+      <f-skeleton variant="person-card" [count]="6" />
+    } @else if (people().length) {
+      <div class="grid">
+        @for (p of people(); track p.id) {
+          <app-friend-request
+            [info]="p"
+            [variab]="key()"
+            [busy]="isBusy(p.id)"
+            (follow)="onFollow(p)"
+            (accept)="onAccept(p)"
+            (reject)="ask('reject', p)"
+            (remove)="onRemoveAction(p)"
+            (message)="openChat(p)"
+          />
+        }
+      </div>
+    } @else if (query().trim()) {
+      <div class="f-empty">
+        <span class="f-empty__icon"><f-icon name="search" [size]="26" /></span>
+        <p class="f-empty__title">No one matches “{{ query().trim() }}”</p>
+        <button type="button" class="f-btn f-btn--soft" (click)="query.set('')">Clear search</button>
+      </div>
+    } @else {
+      <div class="f-empty">
+        <span class="f-empty__icon"><f-icon [name]="empty[key()].icon" [size]="26" /></span>
+        <p class="f-empty__title">{{ empty[key()].title }}</p>
+        <p>{{ empty[key()].text }}</p>
+        @if (key() !== 1 && counts()[1] > 0) {
+          <button type="button" class="f-btn f-btn--soft" (click)="onFriendOptionSelected({ key: 1 })">See suggestions</button>
+        }
+      </div>
+    }
   </main>
 </div>
 
-<!-- SHARED CONFIRM DIALOG -->
 <app-confirm-dialog
   [open]="confirmOpen"
+  [busy]="confirmBusy"
   [title]="confirmTitle"
   [message]="confirmMessage"
-  confirmLabel="Confirm"
-  cancelLabel="Cancel"
+  [confirmLabel]="confirmLabel"
   (confirm)="onConfirmAction()"
-  (cancel)="onCancelAction()"
->
-</app-confirm-dialog>
-
-
-<div class="loading-screen" *ngIf="loading">
-  <h2>F</h2>
-</div>
+  (cancel)="resetConfirm()"
+/>

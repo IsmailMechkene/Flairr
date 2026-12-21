@@ -1,97 +1,105 @@
-<div class="container">
-  <header class="chat-header">
-    <div class="header-left">
-      <img
-        class="avatar"
-        [src]="displayThread?.avatar"
-        alt="avatar"
-      />
-      <div class="person">
-        <div class="name">{{ displayThread?.name || 'Conversation' }}</div>
-      </div>
-    </div>
+<div class="chat">
+  <header class="head">
+    <button type="button" class="back" aria-label="Back to conversations" (click)="back.emit()">
+      <f-icon name="arrow-left" [size]="20" />
+    </button>
 
-    <div class="header-right">
-      <button class="icon-btn">
-        <img src="assets/icons/header/notifications.svg" />
-      </button>
-      <button class="icon-btn">
-        <img src="assets/icons/header/settings.svg" />
-      </button>
-    </div>
+    <a class="who" [routerLink]="['/profile', thread?.id]">
+      <img class="avatar" [src]="thread?.avatar || fallback" alt="" (error)="onImgError($event)" />
+      <span class="who-text">
+        <strong>{{ thread?.name || 'Conversation' }}</strong>
+        <small>View profile</small>
+      </span>
+    </a>
+
+    <a class="f-btn f-btn--ghost f-btn--icon" [routerLink]="['/profile', thread?.id]" aria-label="View profile" title="View profile">
+      <f-icon name="user" [size]="20" />
+    </a>
   </header>
 
-  <section class="chat-section">
-    <div class="messages-list" #scrollContainer>
-      <ng-container *ngIf="messages.length; else empty">
-        <div
-          *ngFor="let m of messages; trackBy: trackByMsg"
-          class="message-row"
-          [class.me]="m.from === 'me'"
-        >
-          <img *ngIf="m.from === 'them'" class="msg-avatar" [src]="m.avatar" />
+  <div class="scroll" #scrollContainer>
+    @if (loading) {
+      <f-skeleton variant="chat" />
+    } @else {
+      @if (rows.length === 0) {
+        <div class="intro">
+          <img [src]="thread?.avatar || fallback" alt="" (error)="onImgError($event)" />
+          <h3>{{ thread?.name }}</h3>
+          <p>This is the start of your conversation. Say hello!</p>
+          <button type="button" class="f-btn f-btn--soft f-btn--sm" (click)="sendLike()">👋 Wave</button>
+        </div>
+      }
 
-          <div class="bubble-wrapper" [class.me]="m.from === 'me'">
-            <div class="bubble">{{ m.content }}</div>
-            <div class="bubble-time">
-              {{ m.created_at | date : 'shortTime' }}
+      @for (r of rows; track r.key) {
+        @if (r.kind === 'day') {
+          <div class="day"><span>{{ r.label }}</span></div>
+        } @else {
+          <div class="row" [class.me]="r.msg!.from === 'me'" [class.first]="r.first" [class.last]="r.last">
+            @if (r.msg!.from !== 'me') {
+              <span class="slot">
+                @if (r.last) {
+                  <img class="msg-avatar" [src]="r.msg!.avatar || thread?.avatar || fallback" alt="" (error)="onImgError($event)" />
+                }
+              </span>
+            }
+
+            <div class="bubble-wrap">
+              @if (isImage(r.msg!.content)) {
+                <button type="button" class="photo" (click)="openImage(imageUrl(r.msg!.content))" aria-label="Open photo">
+                  <img [src]="imageUrl(r.msg!.content)" alt="Photo" loading="lazy" />
+                </button>
+              } @else if (r.msg!.content === '👍') {
+                <span class="emoji">👍</span>
+              } @else {
+                <div class="bubble">{{ r.msg!.content }}</div>
+              }
+              @if (r.last) {
+                <span class="time" [class.pending]="r.msg!.id.startsWith('tmp-')">
+                  {{ r.msg!.id.startsWith('tmp-') ? 'Sending…' : (r.msg!.created_at | date: 'shortTime') }}
+                </span>
+              }
             </div>
           </div>
+        }
+      }
 
-          <img *ngIf="m.from === 'me'" class="msg-avatar" [src]="m.avatar" />
-        </div>
-      </ng-container>
-
-      <ng-template #empty>
-        <div class="empty">No messages yet. Say hello.</div>
-      </ng-template>
-    </div>
-
-    <div class="messages-input">
-      <button class="flat-btn">
-        <img src="assets/icons/flurr-dialog/image.png" />
-      </button>
-
-      <button class="flat-btn">
-        <img src="assets/icons/flurr-dialog/video.png" />
-      </button>
-
-      <div class="input-wrap">
-        <form (ngSubmit)="send()" style="display:flex; gap:8px">
-          <input
-            class="text-input"
-            type="text"
-            placeholder="Aa"
-            [(ngModel)]="text"
-            name="text"
-          />
-
-          <div class="send-slot">
-            <button
-              *ngIf="text.trim()"
-              type="submit"
-              class="flat-btn send-btn"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                width="20"
-                height="20"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-              >
-                <line x1="22" y1="2" x2="11" y2="13"></line>
-                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-              </svg>
-            </button>
-
-            <button *ngIf="!text.trim()" type="button" class="flat-btn like-btn" (click)="sendLike()">
-              <img src="assets/icons/flurr-dialog/like.svg" />
-            </button>
+      @if (preview) {
+        <div class="row me first last">
+          <div class="bubble-wrap">
+            <div class="photo is-uploading"><img [src]="preview" alt="" /></div>
+            <span class="time pending">Uploading…</span>
           </div>
-        </form>
-      </div>
+        </div>
+      }
+    }
+  </div>
+
+  <form class="composer" (ngSubmit)="send()">
+    <input #fileInput type="file" accept="image/*" hidden (change)="onFileChosen($event)" />
+    <button type="button" class="tool" aria-label="Send a photo" title="Send a photo" [disabled]="uploading || loading" (click)="pickImage()">
+      <f-icon name="image" [size]="21" />
+    </button>
+
+    <div class="field">
+      <textarea
+        #composer
+        name="text"
+        rows="1"
+        placeholder="Write a message…"
+        [(ngModel)]="text"
+        (keydown)="onComposerKeydown($event)"
+        aria-label="Write a message"
+      ></textarea>
     </div>
-  </section>
+
+    @if (text.trim()) {
+      <button type="submit" class="send" aria-label="Send">
+        <f-icon name="send" [size]="19" />
+      </button>
+    } @else {
+      <button type="button" class="tool like" aria-label="Send a thumbs up" title="Send 👍" [disabled]="loading" (click)="sendLike()">
+        <f-icon name="thumbs-up" [size]="21" />
+      </button>
+    }
+  </form>
 </div>

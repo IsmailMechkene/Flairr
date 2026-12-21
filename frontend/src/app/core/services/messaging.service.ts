@@ -410,12 +410,13 @@ export class MessagingService implements OnDestroy {
             .from('messages')
             .select('id, conversation_id, author_id, content, created_at')
             .eq('conversation_id', convId)
-            .order('created_at', { ascending: true })
+            .order('created_at', { ascending: false })
             .limit(limit);
 
         if (error) throw error;
 
-        const msgRows: DbMessageRow[] = rows ?? [];
+        // Newest `limit` messages, shown oldest first.
+        const msgRows: DbMessageRow[] = (rows ?? []).slice().reverse();
         const authorIds = Array.from(new Set(msgRows.map((m) => m.author_id)));
         await Promise.all(authorIds.map((id) => this.fetchUserCached(id)));
 
@@ -444,6 +445,25 @@ export class MessagingService implements OnDestroy {
             from: currentUserId ? (row.author_id === currentUserId ? 'me' : 'them') : undefined,
             avatar: usersById[row.author_id]?.avatar_img ?? undefined
         }));
+    }
+
+    /**
+     * Uploads a photo for a chat and returns its public URL. Stored in the
+     * profile-images bucket under chat/, named "<uid>-..." as its insert policy
+     * requires.
+     */
+    async uploadChatImage(file: File): Promise<string> {
+        const uid = await this.getCurrentUserId();
+        const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+        const path = `chat/${uid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+
+        const { error } = await this.supabase.storage
+            .from('profile-images')
+            .upload(path, file, { cacheControl: '31536000', upsert: false, contentType: file.type });
+        if (error) throw error;
+
+        const { data } = this.supabase.storage.from('profile-images').getPublicUrl(path);
+        return data.publicUrl;
     }
 
     async sendMessage(conversationId: string, content: string): Promise<Message> {

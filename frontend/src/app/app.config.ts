@@ -3,7 +3,8 @@ import {
   provideRouter,
   withPreloading,
   PreloadAllModules,
-  RouteReuseStrategy
+  RouteReuseStrategy,
+  withInMemoryScrolling
 } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 
@@ -21,7 +22,13 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(),
     provideBrowserGlobalErrorListeners(),
     provideZoneChangeDetection({ eventCoalescing: true }),
-    provideRouter(routes, withPreloading(PreloadAllModules)),
+    // Client-side navigation only (no full reloads); new pages start at the
+    // top, and Back restores the previous scroll position.
+    provideRouter(
+      routes,
+      withPreloading(PreloadAllModules),
+      withInMemoryScrolling({ scrollPositionRestoration: 'enabled' })
+    ),
     {
       provide: RouteReuseStrategy,
       useClass: CustomRouteReuseStrategy,

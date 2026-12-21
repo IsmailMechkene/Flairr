@@ -1,20 +1,10 @@
-<div class="container">
-    <div class="buttons">
-        <button
-            [class.selected]="mode === 'all'"
-            (click)="changeMode('all')"
-        >All
-        </button>
-        <button
-            [class.selected]="mode === 'unread'"
-            (click)="changeMode('unread')"
-        >Unread</button>
-        <button
-            [class.selected]="mode === 'read'"
-            (click)="changeMode('read')"
-        >Read</button>
-    </div>
-    <button>
-        <img src="assets/icons/spaces-card/settings.png" alt="Settings_image">
+<div class="seg" role="tablist" aria-label="Filter notifications">
+  @for (o of options; track o.key) {
+    <button type="button" role="tab" [class.is-active]="mode() === o.key" [attr.aria-selected]="mode() === o.key" (click)="changeMode(o.key)">
+      {{ o.label }}
+      @if (counts()[o.key]) {
+        <span class="count">{{ counts()[o.key] > 99 ? '99+' : counts()[o.key] }}</span>
+      }
     </button>
+  }
 </div>

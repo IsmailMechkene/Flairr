@@ -1,32 +1,18 @@
-<!-- message-component.html - UPDATED VERSION -->
-<div class="container">
-  <div class="left">
-    <div class="image">
-      <img
-        [src]="displayContact?.avatar || contact.avatar || 'assets/images/profile-picture-test.webp'"
-        id="photo"
-        height="53"
-        alt="{{ displayContact?.name || contact.name || 'avatar' }}"
-      >
+<div class="row" [class.is-unread]="(contact.unreadCount || 0) > 0">
+  <img class="avatar" [src]="contact.avatar || fallback" alt="" (error)="onImgError($event)" />
+
+  <div class="info">
+    <div class="line">
+      <span class="name">{{ contact.name || 'Unknown' }}</span>
+      @if (contact.lastAt) {
+        <time class="time">{{ contact.lastAt | timeAgo }}</time>
+      }
     </div>
-
-    <div class="info">
-      <h4 class="username">{{ displayContact?.name || contact.name || 'Unknown' }}</h4>
-
-      <span class="span">
-        <p class="text" [class.no-message]="!contact.lastMessage">
-          {{ contact.lastMessage || 'No messages yet' }}
-        </p>
-        <p class="time" *ngIf="contact.lastAt">
-          &ThickSpace;{{ contact.lastAt | date:'shortTime' }}
-        </p>
-      </span>
+    <div class="line">
+      <span class="preview" [class.is-empty]="!contact.lastMessage">{{ preview }}</span>
+      @if ((contact.unreadCount || 0) > 0) {
+        <span class="count">{{ contact.unreadCount! > 9 ? '9+' : contact.unreadCount }}</span>
+      }
     </div>
-  </div>
-
-  <div class="right" *ngIf="contact.unreadCount && contact.unreadCount !== 0">
-    <span class="bubble">
-      {{ (contact.unreadCount > 9) ? '9+' : contact.unreadCount }}
-    </span>
   </div>
 </div>

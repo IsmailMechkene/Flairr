@@ -1,53 +1,76 @@
+<div class="f-page">
+  <aside class="f-rail f-rail--left">
+    <app-mini-profile-card />
+    @if (panelsLoading) {
+      <f-skeleton variant="panel" />
+    } @else {
+      <app-card-panel title="Spaces to explore" emptyIcon="spaces" link="spaces"
+        noItemsMessage="You’ve seen every space. Start your own from Spaces." [items]="shortcuts" />
+    }
+  </aside>
 
-<div class="layout">
-    <nav>
-        <app-mini-profile-card></app-mini-profile-card>
-        <app-card-panel title="Spaces to explore" noItemsMessage="No new spaces to suggest right now." [items]="shortcuts"></app-card-panel>
-    </nav>
-    <main>
-        <div id="sort-selection">
-            <hr>
-            <span (click)="toggleSortingMethodMenu($event)">Sort by: {{sortType}}
-                <img src="assets/icons/home/arrow-down.png">
-            </span>
-            <div class="sorting-posts-menu" *ngIf="sortingPostsMethodOpen" role="menu" (click)="$event.stopPropagation()">
-                <button 
-                    role="menuitem" 
-                    (click)="toggleSortingMethodMenu($event); sortType = 'Top'">
-                    Top
-                </button>
-                <button
-                    role="menuitem"
-                    (click)="toggleSortingMethodMenu($event); sortType = 'Recent'">
-                    Recent
-                </button>
-            </div>
+  <main class="f-feed">
+    <header class="intro f-card">
+      <div class="intro-text">
+        <h1 class="title-page">Explore</h1>
+        <p>Posts from people you don’t follow yet.</p>
+      </div>
+      <span class="intro-icon"><f-icon name="compass" [size]="30" /></span>
+    </header>
+
+    @if (tag() || trendingTags().length) {
+      <div class="tags" role="toolbar" aria-label="Filter by hashtag">
+        @if (tag()) {
+          <button type="button" class="tag is-active" (click)="setTag(null)">
+            #{{ tag() }} <f-icon name="x" [size]="14" [stroke]="2.4" />
+          </button>
+        }
+        @for (t of trendingTags(); track t) {
+          @if (t !== tag()?.toLowerCase()) {
+            <button type="button" class="tag" (click)="setTag(t)">#{{ t }}</button>
+          }
+        }
+      </div>
+    }
+
+    <f-sort-menu [label]="tag() ? 'Tagged #' + tag() : 'Discover'" [value]="sortType()" (changed)="sortType.set($event)" />
+
+    @if (loading || (tag() && tagLoading())) {
+      <f-skeleton variant="post" [count]="3" />
+    } @else if (error) {
+      <div class="f-empty f-empty--dashed">
+        <span class="f-empty__icon"><f-icon name="info" [size]="28" /></span>
+        <p class="f-empty__title">Explore didn’t load</p>
+        <button type="button" class="f-btn f-btn--primary" (click)="loadAllData()">Retry</button>
+      </div>
+    } @else {
+      @for (p of visiblePosts(); track p.id) {
+        <app-post [post]="p" />
+      } @empty {
+        <div class="f-empty f-empty--dashed">
+          <span class="f-empty__icon"><f-icon name="compass" [size]="28" /></span>
+          @if (tag()) {
+            <p class="f-empty__title">No posts tagged #{{ tag() }}</p>
+            <button type="button" class="f-btn f-btn--soft" (click)="setTag(null)">Show all posts</button>
+          } @else {
+            <p class="f-empty__title">Nothing new to discover</p>
+            <p>You already follow everyone who’s posting. Check back later.</p>
+            <a class="f-btn f-btn--soft" routerLink="/spaces">Browse spaces</a>
+          }
         </div>
-        
-       <ng-container *ngIf="!loading; else loadingTpl">
-    <app-post *ngFor="let p of posts" [post]="p"></app-post>
-    <div *ngIf="posts.length === 0" class="no-posts">No posts yet.</div>
-  </ng-container>
+      }
+    }
+  </main>
 
-  <ng-template #loadingTpl>
-    <div class="loading">Loading feed…</div>
-  </ng-template>
-    </main>
-    <aside>
-        <app-card-panel title="Notifications" noItemsMessage="Nothing new. Likes, comments and follows show up here." [items]="this.notifications" link="notifications"></app-card-panel>
-        <app-card-panel title="People to follow" noItemsMessage="No one new to suggest right now." [items]="this.friendsSuggestions"></app-card-panel>
-        <div id="credits">
-            <a>About us</a>
-            <span>·</span>
-            <a>Privacy Policy</a>
-            <span>·</span>
-            <a>Cookie Policy</a>
-            <span>·</span>
-            <p>© 2025 Flairr, Inc</p>
-        </div>
-    </aside>
-</div>
-
-<div class="loading-screen" *ngIf="loading">
-  <h2>F</h2>
+  <aside class="f-rail f-rail--right">
+    @if (panelsLoading) {
+      <f-skeleton variant="panel" [count]="2" />
+    } @else {
+      <app-card-panel title="Notifications" emptyIcon="bell" link="notifications"
+        noItemsMessage="Nothing new. Likes, comments and follows show up here." [items]="notifications" />
+      <app-card-panel title="People to follow" emptyIcon="user-plus"
+        noItemsMessage="No one new to suggest right now." [items]="friendsSuggestions" />
+    }
+    <f-site-footer />
+  </aside>
 </div>

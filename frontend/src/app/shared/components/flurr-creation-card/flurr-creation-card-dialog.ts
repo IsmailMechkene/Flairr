@@ -23,6 +23,8 @@ import { FlurrsService } from "../../../core/services/flurrs.service";
 import { UserService } from "../../../core/services/user.service";
 import { JourneyCreationCardDialog } from "../journey-creation-card/journey-creation-card";
 import { ButtonModule } from "primeng/button";
+import { FeedEventsService } from "../../../core/services/feed-events.service";
+import { ToastService } from "../../ui/toast";
 
 @Component({
   selector: 'app-flurr-creation-card-dialog',
@@ -56,6 +58,8 @@ export class FlurrCreationCardDialog {
   private flurrService = inject(FlurrsService);
   private messageService = inject(MessageService);
   private dialog = inject(MatDialog);
+  private feedEvents = inject(FeedEventsService);
+  private toast = inject(ToastService);
   readonly dialogRef = inject(MatDialogRef<FlurrCreationCardDialog>);
 
   // User info
@@ -95,10 +99,8 @@ export class FlurrCreationCardDialog {
   isSubmitting = false;
   async onSubmit() {
     // startoooo 
-    if (this.isSubmitting) return;
+    if (this.isSubmitting || !this.model.flurrContent?.trim()) return;
     this.isSubmitting = true;
-
-    if (!this.model.flurrContent) return;
 
     try {
       //  Insert flurr
@@ -124,21 +126,13 @@ export class FlurrCreationCardDialog {
         );
       }
 
-      this.messageService.add({
-        severity: 'success',
-        summary: 'Flurr created',
-        detail: 'Flurr and files uploaded'
-      });
-
-      this.dialogRef.close();
+      this.toast.success('Your flurr is live.');
+      this.feedEvents.flurrCreated.next({ type: 'flurr' });
+      this.dialogRef.close(true);
 
     } catch (err) {
       console.error(err);
-      this.messageService.add({
-        severity: 'error',
-        summary: 'Error',
-        detail: 'Failed to create flurr'
-      });
+      this.toast.error('Your flurr couldn’t be posted. Try again.');
     } finally {
       this.isSubmitting = false
     }

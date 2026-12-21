@@ -1,62 +1,195 @@
-import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { EditProfilePopup } from '../edit-profile-popup/edit-profile-popup';
 import { UserService } from '../../../../core/services/user.service';
 import { MessagingService } from '../../../../core/services/messaging.service';
-import { FlurrsService } from '../../../../core/services/flurrs.service';
+import { FriendsService } from '../../../../core/services/friends.service';
+import { PostDataLoader, FollowStatus } from '../../../../core/services/post-data-loader.service';
 import { supabase } from '../../../../core/supabase/supabase.client';
+import { Icon } from '../../../ui/icon';
+import { Skeleton } from '../../../ui/skeleton';
+import { ToastService } from '../../../ui/toast';
 
+/**
+ * Cover, avatar, name and actions for both people and spaces.
+ * A person has `user_id`; a space has `space_id`.
+ */
 @Component({
   selector: 'app-profile-header',
   standalone: true,
-  imports: [CommonModule],
+  imports: [RouterLink, Icon, Skeleton],
   templateUrl: './profile-header.html',
   styleUrls: ['./profile-header.css']
 })
 export class ProfileHeader implements OnChanges {
+  private dialog = inject(MatDialog);
+  private userService = inject(UserService);
+  private messagingService = inject(MessagingService);
+  private friendsService = inject(FriendsService);
+  private loader = inject(PostDataLoader);
+  private router = inject(Router);
+  private toast = inject(ToastService);
+
   @Input() profile: any | null = null;
-  
+  /** Posts shown below, so the Flurrs stat matches without another query. */
+  @Input() flurrsCount: number | null = null;
+  @Output() membershipChanged = new EventEmitter<boolean>();
+  @Output() followChanged = new EventEmitter<FollowStatus>();
+
+  readonly defaultAvatar = 'assets/images/default-profile-picture.png';
+  readonly defaultCover = 'assets/images/default-banner.svg';
+
   isLoadingMessage = false;
   isJoining = false;
   isMember = false;
-
-
-  flurrsNumber: number = 0;
-
-  constructor(
-    private dialog: MatDialog,
-    private userService: UserService,
-    private messagingService: MessagingService,
-    private router: Router,
-    private flurrsService: FlurrsService
-
-  ) {}
-
+  followStatus: FollowStatus = 'none';
+  followBusy = false;
 
   async ngOnChanges(changes: SimpleChanges) {
-    if (changes['profile']) {
+    if (!changes['profile'] || !this.profile) return;
 
-      // USER PROFILE → load flurrs count
-      if (this.profile?.user_id) {
-        await this.totalFlurrs();
-      }
-
-      // SPACE PROFILE → check membership
-      if (this.profile?.space_id) {
-        await this.checkIfMember();
-      }
-    }
-
-    /*if (changes['spaces']) {
-      // SPACE PROFILE → check membership
-      if (this.profile?.space_id) {
-        await this.checkIfMember();
-      }
-    }*/
+    if (this.isUserProfile && !this.isOwnProfile) await this.loadFollowStatus();
+    if (this.isSpaceProfile) await this.checkIfMember();
   }
 
+  /* ---------- derived ---------- */
+
+  get isUserProfile(): boolean {
+    return !!this.profile?.user_id;
+  }
+
+  get isSpaceProfile(): boolean {
+    return !!this.profile?.space_id;
+  }
+
+  get isOwnProfile(): boolean {
+    const p = this.profile;
+    const me = this.userService.currentUser();
+    if (!p || !me) return false;
+    if (p.user_id) return p.user_id === me.userID;
+    if (p.space_id) return (p.space_owner ?? p.owner_id ?? null) === me.userID;
+    return false;
+  }
+
+  get name(): string {
+    return this.profile?.full_name || this.profile?.fullName || 'Unnamed';
+  }
+
+  get handle(): string {
+    const p = this.profile;
+    return p?.username || (p?.email || '').split('@')[0] || '';
+  }
+
+  get followersCount(): number {
+    if (this.isOwnProfile) return this.userService.currentUser()?.followers?.length ?? this.profile?.followers?.length ?? 0;
+    return this.profile?.followers?.length ?? 0;
+  }
+
+  get followingCount(): number {
+    if (this.isOwnProfile) return this.userService.currentUser()?.following?.length ?? this.profile?.following?.length ?? 0;
+    return this.profile?.following?.length ?? 0;
+  }
+
+  get flurrs(): number {
+    return this.flurrsCount ?? this.profile?.flurrs?.length ?? 0;
+  }
+
+  get joined(): string {
+    const d = this.profile?.created_at;
+    if (!d) return '';
+    return new Date(d).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  }
+
+  /** A few follower faces next to the count, for a bit of life. */
+  get followerFaces(): any[] {
+    return (this.profile?.followers ?? []).slice(0, 3);
+  }
+
+  format(count: number | null | undefined): string {
+    const c = count ?? 0;
+    if (c >= 1_000_000) return (c / 1_000_000).toFixed(1) + 'M';
+    if (c >= 1_000) return (c / 1_000).toFixed(1) + 'K';
+    return String(c);
+  }
+
+  /* ---------- people ---------- */
+
+  private async loadFollowStatus() {
+    const me = this.userService.currentUser()?.userID ?? (await supabase.auth.getSession()).data.session?.user?.id;
+    if (!me || !this.profile?.user_id) return;
+    try {
+      this.followStatus = await this.loader.followStatus(me, this.profile.user_id);
+    } catch {
+      this.followStatus = 'none';
+    }
+  }
+
+  async toggleFollow() {
+    const me = this.userService.currentUser()?.userID;
+    const them = this.profile?.user_id;
+    if (!me || !them || this.followBusy) return;
+
+    const prev = this.followStatus;
+    this.followBusy = true;
+    try {
+      if (prev === 'none') {
+        this.followStatus = 'pending';
+        await this.friendsService.sendFollowRequest(them, me);
+        this.toast.success(`Follow request sent to ${this.name}.`);
+      } else {
+        this.followStatus = 'none';
+        await this.friendsService.unfollow(them, me);
+        this.toast.info(prev === 'pending' ? 'Follow request cancelled.' : `You unfollowed ${this.name}.`);
+      }
+      this.followChanged.emit(this.followStatus);
+    } catch (err) {
+      console.error('follow error', err);
+      this.followStatus = prev;
+      this.toast.error('Couldn’t update the follow.');
+    } finally {
+      this.followBusy = false;
+    }
+  }
+
+  async openMessageDialog() {
+    const p = this.profile;
+    const otherUserId = p?.user_id;
+    if (!otherUserId || this.isOwnProfile) return;
+
+    this.isLoadingMessage = true;
+    try {
+      const conversationId = await this.messagingService.findOrCreateConversation(otherUserId);
+      if (!conversationId) throw new Error('No conversation');
+      await this.router.navigate(['/messages'], {
+        state: {
+          openConversation: {
+            id: otherUserId,
+            name: this.name,
+            avatar: p.avatar_img ?? p.avatarImg ?? null,
+            conversationId
+          }
+        }
+      });
+    } catch (error) {
+      console.error('open conversation error', error);
+      this.toast.error('Couldn’t open the conversation. Try again.');
+    } finally {
+      this.isLoadingMessage = false;
+    }
+  }
+
+  async copyProfileLink() {
+    const path = this.isSpaceProfile ? `/spaces/${this.profile.space_id}` : `/profile/${this.profile.user_id}`;
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}${path}`);
+      this.toast.success('Link copied.');
+    } catch {
+      this.toast.error('Couldn’t copy the link.');
+    }
+  }
+
+  /* ---------- spaces ---------- */
 
   async checkIfMember() {
     const me = this.userService.currentUser();
@@ -69,13 +202,7 @@ export class ProfileHeader implements OnChanges {
       .eq('space_id', this.profile.space_id)
       .maybeSingle();
 
-    if (error) {
-      console.error('[CheckIfMember]', error);
-      this.isMember = false;
-      return;
-    }
-
-    this.isMember = !!data;
+    this.isMember = !error && !!data;
   }
 
   async joinSpace() {
@@ -83,26 +210,16 @@ export class ProfileHeader implements OnChanges {
     if (!me || !this.profile?.space_id) return;
 
     this.isJoining = true;
+    const { error } = await supabase.from('join_spaces').insert({ user_id: me.userID, space_id: this.profile.space_id });
+    this.isJoining = false;
 
-    try {
-      const { error } = await supabase
-        .from('join_spaces')
-        .insert({
-          user_id: me.userID,
-          space_id: this.profile.space_id
-        });
-
-      if (error) {
-        throw error;
-      }
-
-      this.isMember = true;
-    } catch (err) {
-      console.error('[JoinSpace]', err);
-      alert('Failed to join space');
-    } finally {
-      this.isJoining = false;
+    if (error) {
+      this.toast.error('Couldn’t join the space.');
+      return;
     }
+    this.isMember = true;
+    this.toast.success(`Welcome to ${this.name}!`);
+    this.membershipChanged.emit(true);
   }
 
   async leaveSpace() {
@@ -110,223 +227,43 @@ export class ProfileHeader implements OnChanges {
     if (!me || !this.profile?.space_id) return;
 
     this.isJoining = true;
+    const { error } = await supabase
+      .from('join_spaces')
+      .delete()
+      .eq('user_id', me.userID)
+      .eq('space_id', this.profile.space_id);
+    this.isJoining = false;
 
-    try {
-      const { error } = await supabase
-        .from('join_spaces')
-        .delete()
-        .eq('user_id', me.userID)
-        .eq('space_id', this.profile.space_id);
-
-      if (error) {
-        throw error;
-      }
-
-      this.isMember = false;
-    } catch (err) {
-      console.error('[LeaveSpace]', err);
-      alert('Failed to leave space');
-    } finally {
-      this.isJoining = false;
+    if (error) {
+      this.toast.error('Couldn’t leave the space.');
+      return;
     }
+    this.isMember = false;
+    this.toast.info(`You left ${this.name}.`);
+    this.membershipChanged.emit(false);
   }
 
-
-
-  async totalFlurrs() {
-    try {
-      const total = await this.flurrsService.getFlurrsNumber(
-        this.profile!.user_id,
-        'flurr'
-      );
-      this.flurrsNumber = total;
-    } catch (err) {
-      console.warn('[Profile] flurrsErr', err);
-      this.flurrsNumber = 0;
-    }
-  }
-
-  get isUserProfile(): boolean {
-    return !!this.profile?.user_id;
-  }
-
-  get isSpaceProfile(): boolean {
-    return !!this.profile?.space_id;
-  }
-
-
-  get effectiveProfile() {
-    return this.profile;
-  }
-
-  get displayedFollowersCount(): number {
-    if (!this.isUserProfile) {
-      return 0;
-    }
-
-    if (this.isOwnProfile) {
-      return this.userService.currentUser()?.followers?.length ?? 0;
-    }
-
-    return this.profile?.followers?.length ?? 0;
-  }
-
-  get displayedFollowingCount(): number {
-    if (!this.isUserProfile) {
-      return 0;
-    }
-
-    if (this.isOwnProfile) {
-      return this.userService.currentUser()?.following?.length ?? 0;
-    }
-
-    return this.profile?.following?.length ?? 0;
-  }
-
-  get isOwnProfile(): boolean {
-    const p = this.profile;
-    const me = this.userService.currentUser();
-
-    if (!p || !me) return false;
-
-    // USER PROFILE
-    if (p.user_id) {
-      return p.user_id === me.userID;
-    }
-
-    // SPACE PROFILE
-    if (p.space_id) {
-      const ownerId = p.space_owner ?? p.owner_id ?? null;
-      return ownerId === me.userID;
-    }
-
-    return false;
-  }
-
-
-
-  formatFollowerCount(count: number | null | undefined): string {
-    const c = count ?? 0;
-    if (c >= 1_000_000) return (c / 1_000_000).toFixed(1) + 'M';
-    if (c >= 1_000) return (c / 1_000).toFixed(1) + 'K';
-    return String(c);
-  }
+  /* ---------- edit ---------- */
 
   openEditProfileDialog() {
-    const p = this.effectiveProfile;
+    const p = this.profile;
     if (!p) return;
-
-    const dialogData = {
-      fullName: p.full_name ?? p.fullName ?? '',
-      bio: p.bio ?? '',
-      avatarUrl: p.avatar_img ?? p.avatarImg ?? '',
-      bannerUrl: p.cover_img ?? p.coverImg ?? '',
-      email: p.email ?? '',
-      user_id: p.user_id ?? null,
-      space_id: p.space_id ?? null,
-      space_owner: p.space_owner ?? p.owner_id ?? null   // <-- correct owner field
-    };
 
     this.dialog.open(EditProfilePopup, {
       width: '100vw',
       maxWidth: '700px',
       maxHeight: '90vh',
       panelClass: 'edit-profile-dialog',
-      data: dialogData
+      data: {
+        fullName: p.full_name ?? p.fullName ?? '',
+        bio: p.bio ?? '',
+        avatarUrl: p.avatar_img ?? p.avatarImg ?? '',
+        bannerUrl: p.cover_img ?? p.coverImg ?? '',
+        email: p.email ?? '',
+        user_id: p.user_id ?? null,
+        space_id: p.space_id ?? null,
+        space_owner: p.space_owner ?? p.owner_id ?? null
+      }
     });
   }
-
-
-
-
-
-  /**
-   * Open messaging with this user
-   */
-  async openMessageDialog() {
-    console.log('=== openMessageDialog START ===');
-    
-    const p = this.effectiveProfile;
-    console.log('1. Profile:', p);
-    
-    if (!p) {
-      console.error('❌ No profile available');
-      alert('Profile not loaded. Please try again.');
-      return;
-    }
-
-    const otherUserId = p.user_id ?? p.userID;
-    console.log('2. Other user ID:', otherUserId);
-    
-    if (!otherUserId) {
-      console.error('❌ No user ID available');
-      alert('User ID not found. Please try again.');
-      return;
-    }
-
-    // Don't allow messaging yourself
-    if (this.isOwnProfile) {
-      console.warn('⚠️ Cannot message yourself');
-      alert('You cannot message yourself.');
-      return;
-    }
-
-    // Check current user
-    const currentUser = this.userService.currentUser();
-    console.log('3. Current user:', currentUser);
-    
-    if (!currentUser) {
-      console.error('❌ No current user');
-      alert('You must be logged in to send messages.');
-      return;
-    }
-
-    this.isLoadingMessage = true;
-
-    try {
-      console.log('4. Calling findOrCreateConversation with:', otherUserId);
-
-      // Find or create conversation
-      const conversationId = await this.messagingService.findOrCreateConversation(otherUserId);
-      
-      console.log('5. Conversation ID received:', conversationId);
-
-      if (!conversationId) {
-        throw new Error('No conversation ID returned');
-      }
-
-      // Prepare contact data for navigation
-      const contactData = {
-        id: otherUserId,
-        name: p.full_name ?? p.fullName ?? 'User',
-        avatar: p.avatar_img ?? p.avatarImg ?? null,
-        conversationId: conversationId
-      };
-
-      console.log('6. Navigating to /messages with state:', contactData);
-
-      // Navigate to messages page with the conversation pre-selected
-      await this.router.navigate(['/messages'], {
-        state: {
-          openConversation: contactData
-        }
-      });
-
-      console.log('7. Navigation complete');
-      console.log('=== openMessageDialog END ===');
-
-    } catch (error: any) {
-      console.error('❌ Error in openMessageDialog:', error);
-      console.error('Error details:', {
-        message: error?.message,
-        stack: error?.stack,
-        name: error?.name
-      });
-      
-      alert('Failed to open conversation. Please try again.\nError: ' + (error?.message || 'Unknown error'));
-    } finally {
-      this.isLoadingMessage = false;
-    }
-  }
 }
-

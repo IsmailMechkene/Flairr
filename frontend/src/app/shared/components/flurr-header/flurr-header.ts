@@ -1,281 +1,252 @@
-import { Component, ElementRef, HostListener, ViewChild, OnInit, Injector } from '@angular/core';
-import { CommonModule, NgIf } from '@angular/common';
-import { Router, RouterModule, NavigationEnd } from '@angular/router';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  HostListener,
+  Injector,
+  OnInit,
+  ViewChild,
+  computed,
+  inject,
+  signal
+} from '@angular/core';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { supabase } from '../../../core/supabase/supabase.client';
-import { effect } from '@angular/core';
 import { UserService } from '../../../core/services/user.service';
+import { NotificationsService } from '../../../core/services/notifications.service';
+import { Icon } from '../../ui/icon';
 
-
-@Component({
-    selector: 'app-flurr-header',
-    standalone: true,
-    imports: [CommonModule, RouterModule,NgIf],
-    templateUrl: './flurr-header.html',
-    styleUrls: ['./flurr-header.css']
-})
-export class FlurrHeaderComponent {
-
-    ngOnInit(): void {
-        // set initial active key based on current URL
-        this.updateActiveFromUrl(this.router.url);
-
-        // update active key on subsequent navigations
-        this.router.events.subscribe(ev => {
-            if (ev instanceof NavigationEnd) {
-                this.updateActiveFromUrl(ev.urlAfterRedirects || ev.url);
-            }
-        });
-
-        // If UserService has no current user yet, attempt to load from auth session
-        if (!this.userService.currentUser()) {
-            const authId = this.auth.getUserId();
-            if (authId) {
-                this.userService.loadFromAuthUserId(authId).catch(err => console.warn('Header load user error', err));
-            } else {
-                // fallback to supabase session check
-                supabase.auth.getSession().then(({ data }: { data: any }) => {
-                    const sid = data.session?.user?.id ?? null;
-                    if (sid) this.userService.loadFromAuthUserId(sid).catch(err => console.warn('Header load user error', err));
-                }).catch((e: any) => console.warn('Header supabase session error', e));
-            }
-        }
-    }
-
-    @ViewChild('searchInput') searchInput!: ElementRef<HTMLInputElement>;
-    @ViewChild('searchContainer') searchContainer!: ElementRef<HTMLElement>;
-
-    activeKey: string | null = null;
-    profileOpen = false;
-
-    searchOpen = false;
-    loading = false;
-
-    users: any[] = [];
-    spaces: any[] = [];
-
-    defaultAvatar = '/assets/images/default-profile-picture.png';
-    defaultSpace = '/assets/images/default-profile-picture.png';
-
-    userAvatar = this.defaultAvatar;
-    userId!: string;
-
-
-    items = [
-        { key: 'home', label: 'Home' },
-        { key: 'explore', label: 'Explore' },
-        { key: 'friends', label: 'Friends' },
-        { key: 'spaces', label: 'Spaces' }
-    ];
-
-    constructor(
-        private elementRef: ElementRef<HTMLElement>,
-        private router: Router,
-        private auth: AuthService,
-        private injector: Injector,
-        private userService: UserService
-    ) {
-        effect(() => {
-            const user = this.userService.currentUser();
-
-            this.userAvatar =
-                user?.avatarImg && user.avatarImg.trim()
-                    ? user.avatarImg
-                    : this.defaultAvatar;
-            this.userId = user?.userID ?? '';
-
-        });
-    }
-
-    /* ================= SEARCH ================= */
-
-    openSearch() {
-        this.searchOpen = true;
-    }
-
-    async onSearch(event: Event) {
-        const q = (event.target as HTMLInputElement).value.trim();
-
-        if (!q) {
-            this.users = [];
-            this.spaces = [];
-            return;
-        }
-
-        this.loading = true;
-
-        await Promise.all([
-            this.searchUsers(q),
-            this.searchSpaces(q)
-        ]);
-
-        this.loading = false;
-    }
-
-    async searchUsers(query: string) {
-        const { data, error } = await supabase
-            .from('users')
-            .select('user_id, full_name, avatar_img')
-            .ilike('full_name', `%${query}%`)
-            .limit(5);
-
-        if (error) {
-            console.error('searchUsers error', error);
-            this.users = [];
-            return;
-        }
-
-        this.users = data || [];
-    }
-
-    async searchSpaces(query: string) {
-        const { data, error } = await supabase
-            .from('spaces')
-            .select('space_id, space_name, avatar_img')
-            .ilike('space_name', `%${query}%`)
-            .limit(5);
-
-        if (error) {
-            console.error('searchSpaces error', error);
-            this.spaces = [];
-            return;
-        }
-
-        this.spaces = data || [];
-    }
-
-    goToUser(userId: string) {
-        this.resetSearch();
-        this.router.navigate(['/profile', userId]);
-    }
-
-    goToSpace(spaceId: string) {
-        this.resetSearch();
-        this.router.navigate(['/spaces', spaceId]);
-    }
-
-    private resetSearch() {
-        this.searchOpen = false;
-        this.users = [];
-        this.spaces = [];
-
-        if (this.searchInput) {
-            this.searchInput.nativeElement.value = '';
-        }
-    }
-
-
-    /* ================= NAV ================= */
-
-    toggle(key: string, event?: Event) {
-        event?.stopPropagation();
-        this.activeKey = key;
-    }
-
-    private updateActiveFromUrl(url: string) {
-        if (!url) {
-            this.activeKey = null;
-            return;
-        }
-
-        // normalize
-        const path = url.split('?')[0].split('#')[0];
-
-        if (path === '/' || path === '/home') {
-            this.activeKey = 'home';
-            return;
-        }
-
-        if (path.startsWith('/explore')) {
-            this.activeKey = 'explore';
-            return;
-        }
-
-        if (path.startsWith('/friends')) {
-            this.activeKey = 'friends';
-            return;
-        }
-
-        if (path.startsWith('/spaces')) {
-            // includes /spaces and /spaces/:id (space profile)
-            this.activeKey = 'spaces';
-            return;
-        }
-
-        // default: no active nav
-        this.activeKey = null;
-    }
-
-    onKeydown(e: KeyboardEvent, index: number) {
-        if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            this.toggle(this.items[index].key);
-            return;
-        }
-
-        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-            e.preventDefault();
-            const dir = e.key === 'ArrowRight' ? 1 : -1;
-            const len = this.items.length;
-            const nextIndex = (index + dir + len) % len;
-
-            const nav = this.elementRef.nativeElement.querySelector('.center');
-            const buttons = nav?.querySelectorAll<HTMLElement>('.icon-item');
-            buttons?.[nextIndex]?.focus();
-        }
-    }
-
-    /* ================= PROFILE ================= */
-
-    toggleProfile(ev?: Event) {
-        ev?.stopPropagation();
-        this.profileOpen = !this.profileOpen;
-    }
-
-
-    /* ================= GLOBAL CLICK ================= */
-
-    @HostListener('document:click', ['$event'])
-    onDocumentClick(event: MouseEvent) {
-        const searchWrap = this.elementRef.nativeElement.querySelector('.search-wrap');
-        const avatarWrap = this.elementRef.nativeElement.querySelector('.avatar-wrap');
-        const target = event.target as HTMLElement;
-
-        // Close search only if click is outside search container
-        if (searchWrap && !searchWrap.contains(target)) {
-            this.searchOpen = false;
-        }
-
-        // Close profile only if click is outside avatar container
-        if (avatarWrap && !avatarWrap.contains(target)) {
-            this.profileOpen = false;
-        }
-    }
-
-
-    /* ================= LOGOUT ================= */
-
-    // Material's dialog (and the CDK overlay behind it) is only needed when the
-    // user logs out, so it's loaded on demand instead of with every page.
-    async openLogoutDialog() {
-        const [{ MatDialog }, { LogoutDialog }] = await Promise.all([
-            import('@angular/material/dialog'),
-            import('../logout-dialog/logout-dialog')
-        ]);
-
-        const dialogRef = this.injector.get(MatDialog).open(LogoutDialog, {
-            panelClass: 'custom-flurr-creation-dialog'
-        });
-
-        dialogRef.afterClosed().subscribe(ok => {
-            
-            if (ok) {
-                this.auth.logout();
-                this.router.navigate(['/signin']);
-            }
-        });
-        
-    }
+interface SearchResult {
+  kind: 'user' | 'space';
+  id: string;
+  name: string;
+  avatar: string | null;
 }
 
+@Component({
+  selector: 'app-flurr-header',
+  standalone: true,
+  imports: [RouterLink, RouterLinkActive, Icon],
+  templateUrl: './flurr-header.html',
+  styleUrls: ['./flurr-header.css']
+})
+export class FlurrHeaderComponent implements OnInit {
+  private host = inject(ElementRef<HTMLElement>);
+  private router = inject(Router);
+  private auth = inject(AuthService);
+  private injector = inject(Injector);
+  private userService = inject(UserService);
+  private notifications = inject(NotificationsService);
+  private destroyRef = inject(DestroyRef);
+
+  @ViewChild('searchInput') searchInput?: ElementRef<HTMLInputElement>;
+
+  readonly defaultAvatar = 'assets/images/default-profile-picture.png';
+
+  readonly nav = [
+    { key: 'home', label: 'Home', icon: 'home', link: '/', exact: true },
+    { key: 'explore', label: 'Explore', icon: 'compass', link: '/explore', exact: false },
+    { key: 'spaces', label: 'Spaces', icon: 'spaces', link: '/spaces', exact: false },
+    { key: 'friends', label: 'Friends', icon: 'users', link: '/friends', exact: false },
+  ];
+
+  user = this.userService.currentUser;
+  avatar = computed(() => this.user()?.avatarImg?.trim() || this.defaultAvatar);
+  firstName = computed(() => (this.user()?.fullName || '').split(' ')[0] || 'You');
+
+  unread = signal(0);
+  menuOpen = signal(false);
+
+  // Search
+  query = signal('');
+  searchOpen = signal(false);
+  mobileSearch = signal(false);
+  searching = signal(false);
+  results = signal<SearchResult[]>([]);
+  highlighted = signal(0);
+  users = computed(() => this.results().filter(r => r.kind === 'user'));
+  spaces = computed(() => this.results().filter(r => r.kind === 'space'));
+
+  private searchTimer: ReturnType<typeof setTimeout> | null = null;
+  private searchSeq = 0;
+
+  ngOnInit(): void {
+    if (!this.userService.currentUser()) {
+      const authId = this.auth.getUserId();
+      const load = (id: string) =>
+        this.userService.loadFromAuthUserId(id).catch(err => console.warn('Header load user error', err));
+      if (authId) {
+        load(authId);
+      } else {
+        supabase.auth
+          .getSession()
+          .then(({ data }: { data: any }) => {
+            const sid = data.session?.user?.id;
+            if (sid) load(sid);
+          })
+          .catch(() => {});
+      }
+    }
+
+    this.watchNotifications();
+  }
+
+  /** Unread badge on the bell, kept live with a realtime subscription. */
+  private async watchNotifications() {
+    this.notifications.unreadCount$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(n => this.unread.set(n));
+
+    try {
+      await this.notifications.fetchNotifications();
+      const uid = await this.notifications.getUserId();
+      if (uid) this.notifications.subscribeToNotifications(uid);
+    } catch (err) {
+      console.warn('Header notifications error', err);
+    }
+
+    this.destroyRef.onDestroy(() => this.notifications.unsubscribeFromNotifications());
+  }
+
+  /* ================= SEARCH ================= */
+
+  onSearchInput(value: string) {
+    this.query.set(value);
+    this.searchOpen.set(true);
+    this.highlighted.set(0);
+
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+    const q = value.trim();
+    if (!q) {
+      this.results.set([]);
+      this.searching.set(false);
+      return;
+    }
+
+    this.searching.set(true);
+    this.searchTimer = setTimeout(() => this.runSearch(q), 220);
+  }
+
+  private async runSearch(q: string) {
+    const seq = ++this.searchSeq;
+    const pattern = `%${q.replace(/[%_]/g, '')}%`;
+
+    const [usersRes, spacesRes] = await Promise.all([
+      supabase.from('users').select('user_id, full_name, avatar_img').ilike('full_name', pattern).limit(5),
+      supabase.from('spaces').select('space_id, space_name, avatar_img').ilike('space_name', pattern).limit(5)
+    ]);
+
+    // A newer search started while this one was in flight: drop these results.
+    if (seq !== this.searchSeq) return;
+
+    this.results.set([
+      ...(usersRes.data ?? []).map((u: any) => ({
+        kind: 'user' as const,
+        id: u.user_id,
+        name: u.full_name || 'Unnamed',
+        avatar: u.avatar_img
+      })),
+      ...(spacesRes.data ?? []).map((s: any) => ({
+        kind: 'space' as const,
+        id: s.space_id,
+        name: s.space_name || 'Untitled space',
+        avatar: s.avatar_img
+      }))
+    ]);
+    this.searching.set(false);
+  }
+
+  onSearchKeydown(e: KeyboardEvent) {
+    const list = [...this.users(), ...this.spaces()];
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      this.highlighted.set(Math.min(list.length - 1, this.highlighted() + 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      this.highlighted.set(Math.max(0, this.highlighted() - 1));
+    } else if (e.key === 'Enter') {
+      const pick = list[this.highlighted()];
+      if (pick) this.go(pick);
+    } else if (e.key === 'Escape') {
+      this.closeSearch();
+      (e.target as HTMLElement).blur();
+    }
+  }
+
+  indexOf(r: SearchResult) {
+    return [...this.users(), ...this.spaces()].indexOf(r);
+  }
+
+  go(r: SearchResult) {
+    this.closeSearch(true);
+    this.router.navigate(r.kind === 'user' ? ['/profile', r.id] : ['/spaces', r.id]);
+  }
+
+  openMobileSearch() {
+    this.mobileSearch.set(true);
+    this.searchOpen.set(true);
+    setTimeout(() => this.searchInput?.nativeElement.focus());
+  }
+
+  closeSearch(clear = false) {
+    this.searchOpen.set(false);
+    this.mobileSearch.set(false);
+    if (clear) {
+      this.query.set('');
+      this.results.set([]);
+      if (this.searchInput) this.searchInput.nativeElement.value = '';
+    }
+  }
+
+  /* ================= MENU ================= */
+
+  toggleMenu(ev: Event) {
+    ev.stopPropagation();
+    this.menuOpen.set(!this.menuOpen());
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent) {
+    const target = event.target as Node;
+    const root = this.host.nativeElement as HTMLElement;
+    const searchWrap = root.querySelector('.search');
+    const avatarWrap = root.querySelector('.account');
+
+    if (searchWrap && !searchWrap.contains(target)) {
+      this.searchOpen.set(false);
+      this.mobileSearch.set(false);
+    }
+    if (avatarWrap && !avatarWrap.contains(target)) this.menuOpen.set(false);
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape() {
+    this.menuOpen.set(false);
+  }
+
+  /* ================= LOGOUT ================= */
+
+  // Material's dialog (and the CDK overlay behind it) is only needed when the
+  // user logs out, so it's loaded on demand instead of with every page.
+  async openLogoutDialog() {
+    this.menuOpen.set(false);
+    const [{ MatDialog }, { LogoutDialog }] = await Promise.all([
+      import('@angular/material/dialog'),
+      import('../logout-dialog/logout-dialog')
+    ]);
+
+    const dialogRef = this.injector.get(MatDialog).open(LogoutDialog, {
+      panelClass: 'custom-flurr-creation-dialog'
+    });
+
+    dialogRef.afterClosed().subscribe(ok => {
+      if (ok) {
+        this.auth.logout();
+        this.router.navigate(['/signin']);
+      }
+    });
+  }
+}

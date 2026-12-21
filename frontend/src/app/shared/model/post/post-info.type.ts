@@ -1,4 +1,4 @@
-import { CommentNode } from "../../components/post-components/comment-tree/comment-tree";
+import { CommentNode } from "../../components/post-components/comment-tree/comment-node";
 import { MediaItem } from "./media-item.type";
 
 export interface PostInfo {
@@ -25,4 +25,7 @@ export interface PostInfo {
   isHidden?: boolean;
   isReported?: boolean;
   comments ?: CommentNode[];
+  /** Set for posts made inside a space. */
+  spaceId?: string;
+  spaceName?: string;
 }

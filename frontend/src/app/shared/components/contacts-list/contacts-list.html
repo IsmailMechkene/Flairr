@@ -1,78 +1,59 @@
-<!-- contacts-list.html - COMPLETE UPDATED VERSION -->
-<aside class="sidebar" role="navigation" aria-label="Conversations">
-  <div class="sidebar-header">
-    <div class="sidebar-legend">Messages</div>
-    <button 
-      class="new-message-btn" 
-      (click)="onNewMessageClick()"
-      aria-label="New message"
-      title="Start new conversation"
-      type="button"
-    >
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M12 5v14m-7-7h14" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
+<div class="sidebar" role="navigation" aria-label="Conversations">
+  <header class="head">
+    <h1 class="title-dialog">Messages</h1>
+    <button type="button" class="f-btn f-btn--primary f-btn--icon f-btn--sm new" (click)="newMessage.emit()"
+      aria-label="New message" title="New message">
+      <f-icon name="edit" [size]="17" />
     </button>
-  </div>
+  </header>
 
-  <div class="search" role="search">
-    <label class="search-wrap" aria-hidden="true">
-      <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-        <path d="M21 21l-4.35-4.35" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-        <circle cx="11" cy="11" r="5" stroke="currentColor" stroke-width="1.6" fill="none"/>
-      </svg>
+  <label class="search">
+    <f-icon name="search" [size]="17" />
+    <span class="sr-only">Search conversations</span>
+    <input type="search" placeholder="Search conversations" [(ngModel)]="query" (keydown.escape)="query = ''" />
+  </label>
 
-      <input
-        class="search-input"
-        type="search"
-        placeholder="Search conversations"
-        [(ngModel)]="query"
-        (keydown.escape)="clearSearch()"
-        aria-label="Search conversations"
-      />
-    </label>
-  </div>
-
-  <div class="sidebar-filter" role="tablist" aria-label="Conversation filters">
-    <button
-      type="button"
-      [ngClass]="{ 'active': selectedFilter === 'All' }"
-      (click)="setFilter('All')"
-      role="tab"
-      aria-selected="{{ selectedFilter === 'All' }}">
-      All
-    </button>
-
-    <button
-      type="button"
-      [ngClass]="{ 'active': selectedFilter === 'Unread' }"
-      (click)="setFilter('Unread')"
-      role="tab"
-      aria-selected="{{ selectedFilter === 'Unread' }}">
+  <div class="filters" role="tablist" aria-label="Conversation filters">
+    <button type="button" role="tab" [class.is-active]="selectedFilter === 'All'" [attr.aria-selected]="selectedFilter === 'All'"
+      (click)="selectedFilter = 'All'">All</button>
+    <button type="button" role="tab" [class.is-active]="selectedFilter === 'Unread'" [attr.aria-selected]="selectedFilter === 'Unread'"
+      (click)="selectedFilter = 'Unread'">
       Unread
+      @if (unreadTotal) {
+        <span class="f-badge">{{ unreadTotal }}</span>
+      }
     </button>
   </div>
 
-  <div class="message-list" role="list" tabindex="0" (keydown.ArrowDown)="focusNext()" (keydown.ArrowUp)="focusPrev()">
-    <ng-container *ngIf="filteredContacts.length; else emptyState">
-      <div
-        *ngFor="let c of filteredContacts; trackBy: trackById; let i = index"
-        class="message-row"
-        role="listitem"
-        [attr.data-index]="i"
-        [class.active]="selected?.id === c.id"
-        (click)="selectContact(c)"
-        (keydown.enter)="selectContact(c)"
-        tabindex="0"
-        aria-label="Open conversation with {{ c.name }}"
-      >
-        <!-- pass contact to child message component -->
-        <app-message-component [contact]="c"></app-message-component>
-      </div>
-    </ng-container>
-
-    <ng-template #emptyState>
-      <div class="empty">No conversations found.</div>
-    </ng-template>
+  <div class="list" role="list" tabindex="0" (keydown.ArrowDown)="focusNext()" (keydown.ArrowUp)="focusPrev()">
+    @if (loading) {
+      <f-skeleton variant="contact" [count]="7" />
+    } @else {
+      @for (c of filteredContacts; track trackById(c)) {
+        <button
+          type="button"
+          class="row"
+          role="listitem"
+          [class.is-active]="selectedId && selectedId === c.conversationId"
+          (click)="selectContact(c)"
+          [attr.aria-label]="'Open conversation with ' + c.name"
+        >
+          <app-message-component [contact]="c" />
+        </button>
+      } @empty {
+        <div class="empty">
+          @if (query.trim()) {
+            <p>No conversations match “{{ query.trim() }}”.</p>
+          } @else if (selectedFilter === 'Unread') {
+            <p>No unread messages. You’re all caught up.</p>
+          } @else {
+            <span class="empty-icon"><f-icon name="message" [size]="24" /></span>
+            <p><strong>No conversations yet</strong></p>
+            <p>Message someone you follow to get started.</p>
+            <button type="button" class="f-btn f-btn--soft f-btn--sm" (click)="newMessage.emit()">New message</button>
+          }
+        </div>
+      }
+    }
   </div>
-</aside>
+</div>

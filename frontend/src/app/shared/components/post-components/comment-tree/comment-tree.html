@@ -1,47 +1,56 @@
-<div *ngFor="let comment of comments.slice().reverse()" class="comment">
-  <div class="comment-header">
-    <img
-      class="avatar"
-      loading="lazy"
-      decoding="async"
-      [src]="comment.author?.avatarUrl || '../../assets/avatar-img.avif'"
-      [alt]="comment.author?.name || 'User'"
-    />
-    <span class="author-name">{{ comment.author?.name || 'Anonymous' }}</span>
-  </div>
+@for (comment of ordered; track comment.id ?? $index) {
+  <div class="comment" [class.is-reply]="depth > 0">
+    <a class="avatar-link" [routerLink]="comment.userId ? ['/profile', comment.userId] : null">
+      <img class="avatar" loading="lazy" decoding="async" [src]="comment.author?.avatarUrl || fallback"
+        [alt]="comment.author?.name || 'User'" (error)="onImgError($event)" />
+    </a>
 
-  <label class="comment-text">{{ comment.text }}</label>
+    <div class="main">
+      <div class="bubble">
+        <a class="name" [routerLink]="comment.userId ? ['/profile', comment.userId] : null">{{ comment.author?.name || 'Anonymous' }}</a>
+        <p class="text">{{ comment.text }}</p>
+      </div>
 
-  <div class="comment-actions">
-    <button (click)="openCommentText(comment)" *ngIf="!comment.isOpen">Reply</button>
-  </div>
+      <div class="actions">
+        @if (comment.createdAt) {
+          <time [attr.datetime]="comment.createdAt">{{ comment.createdAt | timeAgo }}</time>
+        }
+        <button type="button" (click)="toggleReply(comment)">{{ comment.isOpen ? 'Cancel' : 'Reply' }}</button>
+        @if (comment.anwsers.length > 0) {
+          <button type="button" class="toggle" (click)="comment.showReplies = !comment.showReplies">
+            <f-icon [name]="comment.showReplies ? 'chevron-down' : 'chevron-right'" [size]="14" [stroke]="2.2" />
+            {{ comment.showReplies ? 'Hide replies' : 'View ' + comment.replyCount + (comment.replyCount === 1 ? ' reply' : ' replies') }}
+          </button>
+        }
+      </div>
 
-  <div *ngIf="comment.isOpen" class="reply-box">
-    <textarea
-      [(ngModel)]="comment.replyText"
-      cols="60"
-      rows="3"
-      placeholder="Write your reply..."
-    ></textarea>
-    <br />
-    <div class="buttons">
-      <button (click)="addComment(comment)">OK</button>
-      <button class="cancel" (click)="openCommentText(comment)">Cancel</button>
+      @if (comment.isOpen) {
+        <form class="reply-box" (ngSubmit)="sendReply(comment)">
+          <img class="avatar avatar--sm" [src]="myAvatar" alt="" />
+          <input
+            class="f-input"
+            name="reply"
+            [(ngModel)]="comment.replyText"
+            [placeholder]="'Reply to ' + (comment.author?.name || 'comment') + '…'"
+            autocomplete="off"
+            (keydown.escape)="comment.isOpen = false"
+          />
+          <button type="submit" class="send" [disabled]="!comment.replyText?.trim() || comment.sending" aria-label="Send reply">
+            <f-icon name="send" [size]="17" />
+          </button>
+        </form>
+      }
+
+      @if (comment.showReplies && comment.anwsers.length > 0) {
+        <comment-tree
+          class="replies"
+          [comments]="comment.anwsers"
+          [currentUser]="currentUser"
+          [flurrId]="flurrId"
+          [depth]="depth + 1"
+          (commentAdded)="onChildAdded($event)"
+        />
+      }
     </div>
   </div>
-
-  <!-- Show this block only when there is at least one answer -->
-  <div class="answers" *ngIf="comment.anwsers.length>0">
-    
-
-    <comment-tree
-      *ngIf="vplus"
-      [comments]="comment.anwsers"
-      [currentUser]="currentUser"
-    ></comment-tree>
-
-    <button (click)="togglevplus()" class="voir">
-      {{ vplus ? 'See less' : 'See more' }}
-    </button>
-  </div>
-</div>
+}

@@ -28,7 +28,7 @@ bootstrapApplication(App, appConfig)
       // A page-specific loader took over, or a routed page has rendered (anything
       // next to a <router-outlet>). Checking for header/main/nav used to miss pages
       // like sign-in and left them behind a blank screen until the 4s fallback.
-      !!appRoot.querySelector('.loading-screen') || !!appRoot.querySelector('router-outlet ~ *');
+      !!appRoot.querySelector('router-outlet ~ *');
 
     const finish = () => {
       removeInitial();

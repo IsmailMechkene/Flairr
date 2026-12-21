@@ -1,332 +1,262 @@
-import { Component, ElementRef, OnInit } from '@angular/core';
-import { SpacesCard } from '../../shared/components/spaces-card/spaces-card';
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import { SpacesCard, SpacesTab, SPACES_TABS } from '../../shared/components/spaces-card/spaces-card';
+import { MatDialog } from '@angular/material/dialog';
+import { SpaceCreationCardDialog } from '../../shared/components/space-creation-card/space-creation-card';
 import { CardPanel } from '../../shared/components/card-panel/card-panel';
 import { Post } from '../../shared/components/post-components/post/post';
-import { NgIf, NgFor } from '@angular/common';
-import { Router } from '@angular/router';
 import { supabase } from '../../core/supabase/supabase.client';
+import { FeedEventsService } from '../../core/services/feed-events.service';
 import { loadCommentCountsByFlurr } from '../../shared/utils/comment-counts';
+import { DEFAULT_AVATAR, loadNotificationsPanel, spaceItem } from '../../shared/utils/panels';
+import { sortPosts } from '../../shared/utils/feed-sort';
+import { Skeleton } from '../../shared/ui/skeleton';
+import { SortMenu, SortType } from '../../shared/ui/sort-menu';
+import { SiteFooter } from '../../shared/ui/site-footer';
+import { Icon } from '../../shared/ui/icon';
+import { ToastService } from '../../shared/ui/toast';
+import { ItemPanelInfo } from '../../shared/model/item-panel.type';
+
+interface SpaceSummary {
+  id: string;
+  name: string;
+  bio: string;
+  avatar: string;
+  joining?: boolean;
+}
+
+const TAB_COPY: Record<SpacesTab, { title: string; sub: string; empty: string; emptySub: string }> = {
+  feed: {
+    title: 'Your spaces',
+    sub: 'Latest posts from spaces you’ve joined or created.',
+    empty: 'No space posts yet',
+    emptySub: 'Join a space from Discover, or create your own.'
+  },
+  discover: {
+    title: 'Discover',
+    sub: 'Spaces you haven’t joined yet, and what they’re talking about.',
+    empty: 'Nothing to discover',
+    emptySub: 'You’ve joined every space. Create one for a new topic.'
+  },
+  mySpaces: {
+    title: 'My spaces',
+    sub: 'Posts from the spaces you own.',
+    empty: 'Your spaces are quiet',
+    emptySub: 'Create a space and start the first discussion.'
+  }
+};
 
 @Component({
   selector: 'app-spaces',
   standalone: true,
-  imports: [SpacesCard, CardPanel, Post, NgIf, NgFor],
+  imports: [SpacesCard, CardPanel, Post, Skeleton, SortMenu, SiteFooter, Icon, RouterLink],
   templateUrl: './spaces.html',
   styleUrls: ['./spaces.css']
 })
 export class Spaces implements OnInit {
+  private feedEvents = inject(FeedEventsService);
+  private toast = inject(ToastService);
+  private destroyRef = inject(DestroyRef);
+
+  private dialog = inject(MatDialog);
+
+  readonly copy = TAB_COPY;
+  readonly tabs = SPACES_TABS;
+
   loading = true;
-  error = '';
+  panelsLoading = true;
 
-  joinedSpaces: any[] = [];
+  joinedSpaces: ItemPanelInfo[] = [];
+  discoverSpaces: SpaceSummary[] = [];
   posts: any[] = [];
-  notifications: any[] = [];
-  friendsSuggestions: any[] = [];
+  notifications: ItemPanelInfo[] = [];
+  suggestions: ItemPanelInfo[] = [];
 
-  sortType = 'Top';
-  sortingPostsMethodOpen = false;
-  activeTab: 'feed' | 'discover' | 'mySpaces' = 'feed';
+  sortType: SortType = 'Top';
+  activeTab: SpacesTab = 'feed';
 
-  constructor(
-    private elementRef: ElementRef<HTMLElement>,
-    private router: Router
-  ) {}
+  private uid: string | null = null;
+  private loadSeq = 0;
 
   ngOnInit(): void {
     this.loadAllData();
+
+    this.feedEvents.flurrCreated
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(e => e.type === 'space' && this.loadPosts());
+    this.feedEvents.flurrDeleted
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(id => (this.posts = this.posts.filter(p => p.id !== id)));
   }
 
-  setActiveTab(tab: 'feed' | 'discover' | 'mySpaces') {
+  setActiveTab(tab: SpacesTab) {
+    if (tab === this.activeTab) return;
     this.activeTab = tab;
-    this.loadAllData();
+    this.loadPosts();
   }
 
   async loadAllData() {
     this.loading = true;
-    try {
-      const { data: session } = await supabase.auth.getSession();
-      const uid = session.session?.user?.id;
-      if (!uid) return;
+    this.panelsLoading = true;
 
-      // --- 1) JOINED SPACES ---
-      const { data: joined } = await supabase
-        .from('join_spaces')
-        .select(`
-          space_id,
-          spaces (
-            space_id,
-            space_name,
-            space_bio,
-            avatar_img,
-            space_owner
-          )
-        `)
-        .eq('user_id', uid);
-
-      this.joinedSpaces = (joined ?? []).map((r: any) => ({
-        id: r.spaces.space_id,
-        title: r.spaces.space_name,
-        imageUrl: r.spaces.avatar_img || './assets/images/hama.png',
-        withSubtitle: true,
-        subtitle: r.spaces.space_bio ?? 'Space',
-        withButton: true,
-        buttonText: 'Visit',
-        buttonAction: () => this.router.navigate(['/spaces', r.spaces.space_id])
-      }));
-
-      const joinedSpaceIds = this.joinedSpaces.map(s => s.id);
-
-      // --- 2) FETCH POSTS BASED ON ACTIVE TAB ---
-      if (this.activeTab === 'feed') {
-        // Feed = all posts from joined + owned spaces
-        const { data: ownedSpaces } = await supabase
-          .from('spaces')
-          .select('space_id')
-          .eq('space_owner', uid);
-
-  const ownedSpaceIds: string[] = ownedSpaces?.map((os: any) => os.space_id) || [];
-        const allSpaceIds = Array.from(new Set([...joinedSpaceIds, ...ownedSpaceIds]));
-
-        if (allSpaceIds.length > 0) {
-          const { data: flurrs } = await supabase
-            .from('flurrs')
-            .select(`
-              flurr_id,
-              content,
-              created_at,
-              date_publish,
-              space_id,
-              poster:poster_id (
-                user_id,
-                full_name,
-                avatar_img
-              )
-            `)
-            .eq('type', 'space')
-            .in('space_id', allSpaceIds)
-            .order('created_at', { ascending: false });
-
-          const commentCounts = await loadCommentCountsByFlurr(
-            supabase,
-            (flurrs ?? []).map((r: any) => r.flurr_id)
-          );
-
-          this.posts = (flurrs ?? []).map((r: any) => ({
-            id: r.flurr_id,
-            content: r.content,
-            createdAt: new Date(r.created_at ?? r.date_publish),
-            author: {
-              id: r.poster?.user_id,
-              name: r.poster?.full_name,
-              avatarUrl: r.poster?.avatar_img || './assets/images/hama.png',
-              isFollowed: true
-            },
-            reactions: { like: 0 },
-            commentsCount: commentCounts.get(r.flurr_id) ?? 0,
-            userHasLiked: false,
-            spaceId: r.space_id
-          }));
-        } else this.posts = [];
-
-      } else if (this.activeTab === 'discover') {
-        // Discover = flurrs from spaces NOT joined AND not owned
-        const { data: suggestions } = await supabase
-          .from('spaces')
-          .select('space_id')
-          .not('space_id', 'in', `(${joinedSpaceIds.join(',') || 'null'})`)
-          .not('space_owner', 'eq', uid)
-          .limit(6);
-
-        const discoverSpaceIds = suggestions?.map((s: any) => s.space_id) || [];
-        if (discoverSpaceIds.length > 0) {
-          const { data: flurrs } = await supabase
-            .from('flurrs')
-            .select(`
-              flurr_id,
-              content,
-              created_at,
-              date_publish,
-              space_id,
-              poster:poster_id (
-                user_id,
-                full_name,
-                avatar_img
-              )
-            `)
-            .eq('type', 'space')
-            .in('space_id', discoverSpaceIds)
-            .order('created_at', { ascending: false });
-
-          const commentCounts = await loadCommentCountsByFlurr(
-            supabase,
-            (flurrs ?? []).map((r: any) => r.flurr_id)
-          );
-
-          this.posts = (flurrs ?? []).map((r: any) => ({
-            id: r.flurr_id,
-            content: r.content,
-            createdAt: new Date(r.created_at ?? r.date_publish),
-            author: {
-              id: r.poster?.user_id,
-              name: r.poster?.full_name,
-              avatarUrl: r.poster?.avatar_img || './assets/images/hama.png',
-              isFollowed: true
-            },
-            reactions: { like: 0 },
-            commentsCount: commentCounts.get(r.flurr_id) ?? 0,
-            userHasLiked: false,
-            spaceId: r.space_id
-          }));
-        } else this.posts = [];
-
-      } else if (this.activeTab === 'mySpaces') {
-        // My Spaces = flurrs from spaces I own
-        const { data: ownedSpaces } = await supabase
-          .from('spaces')
-          .select('space_id')
-          .eq('space_owner', uid);
-
-        const mySpaceIds = ownedSpaces?.map((os: any) => os.space_id) || [];
-        if (mySpaceIds.length > 0) {
-          const { data: flurrs } = await supabase
-            .from('flurrs')
-            .select(`
-              flurr_id,
-              content,
-              created_at,
-              date_publish,
-              space_id,
-              poster:poster_id (
-                user_id,
-                full_name,
-                avatar_img
-              )
-            `)
-            .eq('type', 'space')
-            .in('space_id', mySpaceIds)
-            .order('created_at', { ascending: false });
-
-          const commentCounts = await loadCommentCountsByFlurr(
-            supabase,
-            (flurrs ?? []).map((r: any) => r.flurr_id)
-          );
-
-          this.posts = (flurrs ?? []).map((r: any) => ({
-            id: r.flurr_id,
-            content: r.content,
-            createdAt: new Date(r.created_at ?? r.date_publish),
-            author: {
-              id: r.poster?.user_id,
-              name: r.poster?.full_name,
-              avatarUrl: r.poster?.avatar_img || './assets/images/hama.png',
-              isFollowed: true
-            },
-            reactions: { like: 0 },
-            commentsCount: commentCounts.get(r.flurr_id) ?? 0,
-            userHasLiked: false,
-            spaceId: r.space_id
-          }));
-        } else this.posts = [];
-      }
-
-      this.applySorting();
-
-      // --- 3) NOTIFICATIONS ---
-      if (uid) {
-        const { data: notifs } = await supabase
-          .from('notifications')
-          .select('notification_id, type, content, actor_id, flurr_id, created_at, actor:actor_id(full_name, avatar_img)')
-          .eq('user_id', uid)
-          .order('created_at', { ascending: false })
-          .limit(3);
-
-        if (notifs) {
-          this.notifications = await Promise.all(
-            notifs.map(async (n: any) => {
-              let actor = { full_name: 'Someone', avatar_img: './assets/images/hama.png' };
-
-              // Actor comes embedded in the notifications query (no per-row lookup).
-              const actorRow = Array.isArray(n.actor) ? n.actor[0] : n.actor;
-              if (actorRow) {
-                actor.full_name = actorRow.full_name;
-                actor.avatar_img = actorRow.avatar_img || './assets/images/hama.png';
-              }
-
-              return {
-                id: n.notification_id,
-                title: actor.full_name,
-                imageUrl: actor.avatar_img,
-                withSubtitle: true,
-                subtitle: n.content,
-                subtitleOnSameLevel: true,
-                withIcon: true,
-                iconUrl: this.iconForNotificationType(n.type)
-              };
-            })
-          );
-        }
-      }
-
-      // --- 4) SUGGESTED SPACES ---
-      const { data: suggestions2 } = await supabase
-        .from('spaces')
-        .select('space_id, space_name, avatar_img')
-        .not('space_id', 'in', `(${joinedSpaceIds.join(',') || 'null'})`)
-        .not('space_owner', 'eq', uid)
-        .limit(6);
-
-      this.friendsSuggestions = (suggestions2 ?? []).map((s: any) => ({
-        id: s.space_id,
-        title: s.space_name,
-        imageUrl: s.avatar_img || './assets/images/hama.png',
-        withSubtitle: true,
-        subtitle: 'Suggested space',
-        withButton: true,
-        buttonText: 'Visit',
-        buttonAction: () => this.router.navigate(['/spaces', s.space_id])
-      }));
-
-    } finally {
+    const { data: session } = await supabase.auth.getSession();
+    this.uid = session.session?.user?.id ?? null;
+    if (!this.uid) {
       this.loading = false;
+      return;
     }
+
+    loadNotificationsPanel(this.uid)
+      .then(n => (this.notifications = n))
+      .catch(() => {})
+      .finally(() => (this.panelsLoading = false));
+
+    await this.loadPosts();
   }
 
-  async joinSpace(spaceId: string) {
-    const { data } = await supabase.auth.getSession();
-    const uid = data.session?.user?.id;
+  /** Space ids for the current user: joined, owned. */
+  private async mySpaceIds(uid: string) {
+    const [{ data: joined }, { data: owned }] = await Promise.all([
+      supabase
+        .from('join_spaces')
+        .select('space_id, spaces(space_id, space_name, space_bio, avatar_img, space_owner)')
+        .eq('user_id', uid),
+      supabase.from('spaces').select('space_id, space_name, space_bio, avatar_img').eq('space_owner', uid)
+    ]);
+
+    const joinedRows = (joined ?? []).map((r: any) => (Array.isArray(r.spaces) ? r.spaces[0] : r.spaces)).filter(Boolean);
+    const ownedRows = owned ?? [];
+
+    // The sidebar lists both, owned first, without duplicates.
+    const seen = new Set<string>();
+    this.joinedSpaces = [...ownedRows, ...joinedRows]
+      .filter((s: any) => !seen.has(s.space_id) && seen.add(s.space_id))
+      .map((s: any) => ({
+        ...spaceItem(s, ''),
+        withSubtitle: true,
+        subtitle: ownedRows.some((o: any) => o.space_id === s.space_id) ? 'Owner' : 'Member'
+      }));
+
+    return {
+      joinedIds: joinedRows.map((s: any) => s.space_id as string),
+      ownedIds: ownedRows.map((s: any) => s.space_id as string)
+    };
+  }
+
+  async loadPosts() {
+    const uid = this.uid;
     if (!uid) return;
 
-    await supabase.from('join_spaces').insert({
-      user_id: uid,
-      space_id: spaceId
-    });
+    const seq = ++this.loadSeq;
+    this.loading = true;
 
-    this.loadAllData();
-  }
+    try {
+      const { joinedIds, ownedIds } = await this.mySpaceIds(uid);
+      const mine = Array.from(new Set([...joinedIds, ...ownedIds]));
 
-  applySorting() {
-    if (this.sortType === 'Recent') {
-      this.posts.sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
-    } else {
-      this.posts.sort((a, b) => this.computeScore(b) - this.computeScore(a));
+      // Spaces I'm not in, for Discover and the suggestions panel.
+      let others = supabase
+        .from('spaces')
+        .select('space_id, space_name, space_bio, avatar_img')
+        .neq('space_owner', uid)
+        .order('created_at', { ascending: false })
+        .limit(12);
+      if (mine.length) others = others.not('space_id', 'in', `(${mine.join(',')})`);
+      const { data: otherSpaces } = await others;
+
+      this.discoverSpaces = (otherSpaces ?? []).map((s: any) => ({
+        id: s.space_id,
+        name: s.space_name,
+        bio: s.space_bio ?? '',
+        avatar: s.avatar_img || DEFAULT_AVATAR
+      }));
+      this.suggestions = (otherSpaces ?? []).slice(0, 4).map((s: any) => spaceItem(s, 'Visit'));
+
+      const ids =
+        this.activeTab === 'feed' ? mine : this.activeTab === 'mySpaces' ? ownedIds : this.discoverSpaces.slice(0, 6).map(s => s.id);
+
+      const posts = ids.length ? await this.fetchSpacePosts(ids, uid) : [];
+      if (seq !== this.loadSeq) return; // a newer tab switch won
+      this.posts = sortPosts(posts, this.sortType);
+    } catch (err) {
+      console.error('spaces load error', err);
+      this.toast.error('Spaces didn’t load. Try again.');
+    } finally {
+      if (seq === this.loadSeq) this.loading = false;
     }
   }
 
-  private computeScore(p: any): number {
-    const age = Math.max(1, (Date.now() - +new Date(p.createdAt)) / 3_600_000);
-    return (p.reactions.like * 3 + p.commentsCount * 4) - age * 0.5;
+  private async fetchSpacePosts(spaceIds: string[], uid: string) {
+    const { data: flurrs } = await supabase
+      .from('flurrs')
+      .select(`
+        flurr_id, content, created_at, date_publish, space_id,
+        poster:poster_id (user_id, full_name, avatar_img),
+        space:space_id (space_id, space_name, avatar_img)
+      `)
+      .eq('type', 'space')
+      .in('space_id', spaceIds)
+      .order('created_at', { ascending: false })
+      .limit(100);
+
+    const rows = (flurrs ?? []) as any[];
+    const ids = rows.map(r => r.flurr_id);
+    if (!ids.length) return [];
+
+    const [commentCounts, { data: likes }, { data: myLikes }] = await Promise.all([
+      loadCommentCountsByFlurr(supabase, ids),
+      supabase.from('flurr_action').select('flurr_id').in('flurr_id', ids).eq('is_liked', true).is('comment_id', null),
+      supabase.from('flurr_action').select('flurr_id').eq('user_id', uid).in('flurr_id', ids).eq('is_liked', true).is('comment_id', null)
+    ]);
+
+    const likeCount = new Map<string, number>();
+    for (const l of likes ?? []) likeCount.set(l.flurr_id, (likeCount.get(l.flurr_id) ?? 0) + 1);
+    const mine = new Set((myLikes ?? []).map((l: any) => l.flurr_id));
+
+    return rows.map(r => {
+      const poster = Array.isArray(r.poster) ? r.poster[0] : r.poster;
+      const space = Array.isArray(r.space) ? r.space[0] : r.space;
+      return {
+        id: r.flurr_id,
+        content: r.content,
+        createdAt: new Date(r.created_at ?? r.date_publish),
+        title: undefined,
+        spaceId: r.space_id,
+        spaceName: space?.space_name,
+        poster: { user_id: poster?.user_id },
+        author: {
+          id: poster?.user_id,
+          name: poster?.full_name || 'Unknown',
+          avatarUrl: poster?.avatar_img || DEFAULT_AVATAR
+        },
+        reactions: { like: likeCount.get(r.flurr_id) ?? 0 },
+        commentsCount: commentCounts.get(r.flurr_id) ?? 0,
+        userHasLiked: mine.has(r.flurr_id)
+      };
+    });
   }
 
-  toggleSortingMethodMenu(ev?: Event) {
-    ev?.stopPropagation();
-    this.sortingPostsMethodOpen = !this.sortingPostsMethodOpen;
+  async joinSpace(space: SpaceSummary) {
+    if (!this.uid || space.joining) return;
+    space.joining = true;
+    const { error } = await supabase.from('join_spaces').insert({ user_id: this.uid, space_id: space.id });
+    space.joining = false;
+
+    if (error) {
+      this.toast.error('Couldn’t join the space.');
+      return;
+    }
+    this.toast.success(`You joined ${space.name}.`);
+    this.loadPosts();
   }
 
-  private iconForNotificationType(type: string) {
-    if (!type) return 'assets/icons/panel/notification.png';
-    if (type.includes('like')) return 'assets/icons/panel/like.png';
-    if (type.includes('comment')) return 'assets/icons/panel/comment.png';
-    if (type.includes('reply')) return 'assets/icons/panel/comment.png';
-    return 'assets/icons/panel/notification.png';
+  createSpace() {
+    this.dialog.open(SpaceCreationCardDialog, { panelClass: 'custom-journey-creation-dialog' });
+  }
+
+  setSort(type: SortType) {
+    this.sortType = type;
+    this.posts = sortPosts(this.posts, type);
   }
 }

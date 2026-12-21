@@ -28,7 +28,7 @@
             [(ngModel)]="model.selectedJourneyId" 
             placeholder="Select a Journey" 
             required>
-            <mat-option *NgIf="journeys().length === 0" [disabled]="true" [value]="0">
+            <mat-option *ngIf="journeys().length === 0" [disabled]="true" [value]="0">
               Add a Journey
             </mat-option>
             <mat-option *ngFor="let journey of journeys()" [value]="journey.id">

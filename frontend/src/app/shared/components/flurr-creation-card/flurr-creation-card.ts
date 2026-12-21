@@ -1,44 +1,29 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { FlurrCreationCardDialog } from './flurr-creation-card-dialog';
-import { UserService } from '../../../core/services/user.service';
 import { RouterLink } from '@angular/router';
-
+import { FlurrCreationCardDialog } from './flurr-creation-card-dialog';
+import { JourneyCreationCardDialog } from '../journey-creation-card/journey-creation-card';
+import { UserService } from '../../../core/services/user.service';
+import { Icon } from '../../ui/icon';
 
 @Component({
   selector: 'app-flurr-creation-card',
   standalone: true,
   templateUrl: './flurr-creation-card.html',
   styleUrls: ['./flurr-creation-card.css'],
-  imports: [
-    MatFormFieldModule,
-    MatInputModule,
-    FormsModule,
-    MatButtonModule,
-    MatDialogModule,
-    RouterLink
-  ],
+  imports: [MatDialogModule, RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-
 export class FlurrCreationCard {
   readonly dialog = inject(MatDialog);
-  // User info
   user = inject(UserService).currentUser;
+  firstName = computed(() => (this.user()?.fullName || '').split(' ')[0]);
 
-  // method that opens the dialog
   openFlurrCreationDialog(): void {
-    const dialogRef = this.dialog.open(FlurrCreationCardDialog, {
-      panelClass: 'custom-flurr-creation-dialog',
-    });
+    this.dialog.open(FlurrCreationCardDialog, { panelClass: 'custom-flurr-creation-dialog' });
+  }
 
-    dialogRef.afterClosed().subscribe((result) => {
-      console.log('Dialog closed');
-    });
+  openJourneyDialog(): void {
+    this.dialog.open(JourneyCreationCardDialog, { panelClass: 'custom-journey-creation-dialog' });
   }
 }
-

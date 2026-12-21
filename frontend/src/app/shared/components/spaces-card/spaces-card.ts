@@ -1,38 +1,55 @@
-import { Component, inject, Input, Output, EventEmitter } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MatDialog } from '@angular/material/dialog';
 import { ItemPanelInfo } from '../../model/item-panel.type';
 import { ItemPanel } from '../item-panel/item-panel';
 import { SpaceCreationCardDialog } from '../space-creation-card/space-creation-card';
-import { MatDialog } from '@angular/material/dialog';
+import { Icon } from '../../ui/icon';
+import { Skeleton } from '../../ui/skeleton';
+
+export type SpacesTab = 'feed' | 'discover' | 'mySpaces';
+
+export const SPACES_TABS: { key: SpacesTab; name: string; icon: string }[] = [
+  { key: 'feed', name: 'Your feed', icon: 'feed' },
+  { key: 'discover', name: 'Discover', icon: 'compass' },
+  { key: 'mySpaces', name: 'My spaces', icon: 'sparkles' }
+];
 
 @Component({
   selector: 'app-spaces-card',
   standalone: true,
-  imports: [CommonModule, ItemPanel],
+  imports: [FormsModule, ItemPanel, Icon, Skeleton],
   templateUrl: './spaces-card.html',
   styleUrls: ['./spaces-card.css']
 })
 export class SpacesCard {
   private readonly dialog = inject(MatDialog);
 
-  spacesTypes = [
-    { key: 0, name: 'Your Feed', iconUrl: './assets/icons/spaces-card/feed.png', activeIconUrl: './assets/icons/spaces-card/feed-active.png' },
-    { key: 1, name: 'Discover', iconUrl: './assets/icons/spaces-card/explore.png', activeIconUrl: './assets/icons/spaces-card/explore-active.png' },
-    { key: 2, name: 'My Spaces', iconUrl: './assets/icons/spaces-card/spaces.png', activeIconUrl: './assets/icons/spaces-card/spaces-active.png' },
-  ];
-  activeSpaceTypeKey = 0;
+  readonly tabs = SPACES_TABS;
+  readonly collapsedCount = 5;
 
-  @Input() title = "Spaces you've Joined";
-  @Input() noItemsMessage = "No spaces joined.";
-  @Input() items: Array<ItemPanelInfo> = [];
+  @Input() title = 'Joined spaces';
+  @Input() noItemsMessage = 'You haven’t joined any spaces yet.';
+  @Input() items: ItemPanelInfo[] = [];
+  @Input() active: SpacesTab = 'feed';
+  @Input() loading = false;
 
-  @Output() tabChanged = new EventEmitter<'feed' | 'discover' | 'mySpaces'>();
+  @Output() tabChanged = new EventEmitter<SpacesTab>();
 
-  setActiveSpaceType(key: number) {
-    this.activeSpaceTypeKey = key;
-    if (key === 0) this.tabChanged.emit('feed');
-    else if (key === 1) this.tabChanged.emit('discover');
-    else this.tabChanged.emit('mySpaces');
+  query = '';
+  expanded = false;
+
+  get filtered(): ItemPanelInfo[] {
+    const q = this.query.trim().toLowerCase();
+    return q ? this.items.filter(i => i.title?.toLowerCase().includes(q)) : this.items;
+  }
+
+  get visible(): ItemPanelInfo[] {
+    return this.expanded || this.query.trim() ? this.filtered : this.filtered.slice(0, this.collapsedCount);
+  }
+
+  select(tab: SpacesTab) {
+    this.tabChanged.emit(tab);
   }
 
   openSpaceCreationDialog(): void {

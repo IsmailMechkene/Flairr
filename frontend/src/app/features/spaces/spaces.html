@@ -1,46 +1,76 @@
-<div class="layout">
-  <nav>
-    <app-spaces-card 
-      [items]="joinedSpaces" 
-      title="Spaces you've Joined"
-      (tabChanged)="setActiveTab($event)">
-    </app-spaces-card>
-  </nav>
+<div class="f-page">
+  <aside class="f-rail f-rail--left">
+    <app-spaces-card [items]="joinedSpaces" [active]="activeTab" [loading]="loading && !joinedSpaces.length"
+      (tabChanged)="setActiveTab($event)" />
+  </aside>
 
-  <main>
-    <div id="sort-selection">
-      <hr>
-      <span (click)="toggleSortingMethodMenu($event)">
-        Sort by: {{sortType}}
-        <img src="assets/icons/home/arrow-down.png">
-      </span>
-      <div class="sorting-posts-menu" *ngIf="sortingPostsMethodOpen" role="menu" (click)="$event.stopPropagation()">
-        <button role="menuitem" (click)="toggleSortingMethodMenu($event); sortType='Top'; applySorting()">Top</button>
-        <button role="menuitem" (click)="toggleSortingMethodMenu($event); sortType='Recent'; applySorting()">Recent</button>
+  <main class="f-feed">
+    <header class="intro f-card">
+      <div>
+        <h1 class="title-page">{{ copy[activeTab].title }}</h1>
+        <p>{{ copy[activeTab].sub }}</p>
       </div>
-    </div>
+      <span class="intro-icon"><f-icon [name]="activeTab === 'discover' ? 'compass' : activeTab === 'mySpaces' ? 'sparkles' : 'spaces'" [size]="28" /></span>
+    </header>
 
-    <ng-container *ngIf="posts && posts.length > 0; else noPostsTpl">
-      <app-post *ngFor="let post of posts" [post]="post" (postChanged)="loadAllData()"></app-post>
-    </ng-container>
+    <!-- Below 1260px the left rail is hidden: the same views as a segmented control. -->
+    <nav class="seg" aria-label="Spaces views">
+      @for (t of tabs; track t.key) {
+        <button type="button" [class.is-active]="t.key === activeTab" (click)="setActiveTab(t.key)">
+          <f-icon [name]="t.icon" [size]="17" /> <span>{{ t.name }}</span>
+        </button>
+      }
+      <button type="button" class="seg-new" aria-label="Create a space" (click)="createSpace()">
+        <f-icon name="plus" [size]="18" [stroke]="2.4" />
+      </button>
+    </nav>
 
-    <ng-template #noPostsTpl>
-      <p class="no-posts">No posts here yet.</p>
-    </ng-template>
+    @if (activeTab === 'discover' && discoverSpaces.length) {
+      <section class="discover" aria-label="Spaces to join">
+        @for (s of discoverSpaces; track s.id) {
+          <article class="space-card f-card">
+            <a class="space-link" [routerLink]="['/spaces', s.id]">
+              <img [src]="s.avatar" alt="" />
+              <strong>{{ s.name }}</strong>
+              <span>{{ s.bio || 'A space on Flairr' }}</span>
+            </a>
+            <button type="button" class="f-btn f-btn--sm f-btn--primary f-btn--block" [disabled]="s.joining" (click)="joinSpace(s)">
+              <f-icon name="plus" [size]="15" [stroke]="2.4" /> {{ s.joining ? 'Joining…' : 'Join' }}
+            </button>
+          </article>
+        }
+      </section>
+    }
+
+    <f-sort-menu label="Posts" [value]="sortType" (changed)="setSort($event)" />
+
+    @if (loading) {
+      <f-skeleton variant="post" [count]="3" />
+    } @else {
+      @for (post of posts; track post.id) {
+        <app-post [post]="post" />
+      } @empty {
+        <div class="f-empty f-empty--dashed">
+          <span class="f-empty__icon"><f-icon name="spaces" [size]="28" /></span>
+          <p class="f-empty__title">{{ copy[activeTab].empty }}</p>
+          <p>{{ copy[activeTab].emptySub }}</p>
+          @if (activeTab !== 'discover') {
+            <button type="button" class="f-btn f-btn--soft" (click)="setActiveTab('discover')">Discover spaces</button>
+          }
+        </div>
+      }
+    }
   </main>
 
-  <aside>
-    <app-card-panel title="Notifications" noItemsMessage="Nothing new. Likes, comments and follows show up here." [items]="notifications"></app-card-panel>
-    <app-card-panel title="Spaces Suggestions" noItemsMessage="No one new to suggest right now." [items]="friendsSuggestions"></app-card-panel>
-    <div id="credits">
-      <a>About us</a> <span>·</span>
-      <a>Privacy Policy</a> <span>·</span>
-      <a>Cookie Policy</a> <span>·</span>
-      <p>© 2025 Flairr, Inc</p>
-    </div>
+  <aside class="f-rail f-rail--right">
+    @if (panelsLoading) {
+      <f-skeleton variant="panel" [count]="2" />
+    } @else {
+      <app-card-panel title="Notifications" emptyIcon="bell" link="notifications"
+        noItemsMessage="Nothing new. Likes, comments and follows show up here." [items]="notifications" />
+      <app-card-panel title="Spaces for you" emptyIcon="spaces"
+        noItemsMessage="You’re in every space already." [items]="suggestions" />
+    }
+    <f-site-footer />
   </aside>
-</div>
-
-<div class="loading-screen" *ngIf="loading">
-  <h2>F</h2>
 </div>

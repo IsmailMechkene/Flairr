@@ -1,141 +1,198 @@
-<article class="post-card" [attr.data-id]="post?.id">
-  <header class="post-header">
-    <div class="author">
-      <img class="avatar" loading="lazy" decoding="async" [src]="post?.author?.avatarUrl || defaultAvatar" [alt]="post?.author?.name + ' avatar'">
+@if (!isDeleted && post) {
+<article class="post f-card" [attr.data-id]="post.id">
+  <header class="head">
+    <a class="author" [routerLink]="post.author.id ? ['/profile', post.author.id] : null">
+      <img class="avatar" loading="lazy" decoding="async" [src]="post.author.avatarUrl || defaultAvatar"
+        [alt]="post.author.name" (error)="onImgError($event)" />
+    </a>
 
-      <div class="meta">
-        <div class="name-row">
-          <span class="name">{{ post?.author?.name }}</span>
-          <ng-container *ngIf="show == 0">
-            <button type="button" class="follow" *ngIf="(post?.author?.followStatus ?? 'none') === 'none'" (click)="onFollow()">Follow</button>
-            <button type="button" class="following" *ngIf="post?.author?.followStatus === 'pending'" (click)="onUnfollow()" title="Cancel follow request">Requested</button>
-            <button type="button" class="following" *ngIf="post?.author?.followStatus === 'accepted'" (click)="onUnfollow()" title="Unfollow">Following</button>
-          </ng-container>
-        </div>
+    <div class="meta">
+      <div class="name-row">
+        <a class="name" [routerLink]="post.author.id ? ['/profile', post.author.id] : null">{{ post.author.name }}</a>
+        @if (show == 0 && !isOwn && post.author.id) {
+          <span class="sep" aria-hidden="true">·</span>
+          @switch (followStatus) {
+            @case ('none') {
+              <button type="button" class="follow" [disabled]="followBusy" (click)="onFollow()">Follow</button>
+            }
+            @case ('pending') {
+              <button type="button" class="following" [disabled]="followBusy" (click)="onUnfollow()" title="Cancel follow request">
+                <span class="idle">Requested</span><span class="hover">Cancel</span>
+              </button>
+            }
+            @case ('accepted') {
+              <button type="button" class="following" [disabled]="followBusy" (click)="onUnfollow()" title="Unfollow">
+                <span class="idle">Following</span><span class="hover">Unfollow</span>
+              </button>
+            }
+          }
+        }
+      </div>
 
-        <div class="sub">
-          <time class="time" [attr.datetime]="post?.createdAt | date:'yyyy-MM-ddTHH:mm'" [title]="post?.createdAt | date:'medium'">{{ post?.createdAt | timeAgo }}</time>
-          <span class="globe" title="Public"><img src="assets/icons/post/globe.png" alt="Public" class="globe-img"></span>
-        </div>
+      <div class="sub">
+        <a class="time" [routerLink]="['/flurr', post.id]" [title]="post.createdAt | date: 'medium'">
+          <time [attr.datetime]="post.createdAt | date: 'yyyy-MM-ddTHH:mm'">{{ post.createdAt | timeAgo }}</time>
+        </a>
+        @if (post.spaceName && post.spaceId) {
+          <span aria-hidden="true">·</span>
+          <a class="space-tag" [routerLink]="['/spaces', post.spaceId]">
+            <f-icon name="spaces" [size]="12" /> {{ post.spaceName }}
+          </a>
+        } @else {
+          <span aria-hidden="true">·</span>
+          <f-icon name="globe" [size]="13" title="Public" />
+        }
       </div>
     </div>
 
-    <div class="menu-wrapper" (click)="$event.stopPropagation()">
-      <button type="button" class="menu-trigger" aria-label="Post options" aria-haspopup="menu"
-              [attr.aria-expanded]="showMenu" (click)="toggleMenu($event)">
-        <img src="assets/icons/post/menu.png" alt="" class="menu-icon-trigger">
+    <div class="menu-wrap">
+      <button type="button" class="icon-btn" aria-label="Post options" aria-haspopup="menu"
+        [attr.aria-expanded]="showMenu" (click)="toggleMenu($event)">
+        <f-icon name="more" [size]="20" />
       </button>
 
-      <div class="menu-container" *ngIf="showMenu" (click)="$event.stopPropagation()">
-        <ul class="menu-list" role="menu" aria-label="Post actions">
-          <li class="menu-item" role="menuitem" tabindex="0" (click)="hidePost()" (keydown.enter)="hidePost()">
-            <img src="assets/icons/post/hide-icon.png" alt="" class="menu-icon"> Hide post
-          </li>
-          <li class="menu-item" role="menuitem" tabindex="0" (click)="blockUser()" (keydown.enter)="blockUser()">
-            <img src="assets/icons/post/block-icon.png" alt="" class="menu-icon"> Block user
-          </li>
-          <li class="menu-item" role="menuitem" tabindex="0" (click)="reportPost()" (keydown.enter)="reportPost()">
-            <img src="assets/icons/post/report-icon.png" alt="" class="menu-icon"> Report post
-          </li>
-        </ul>
-      </div>
+      @if (showMenu) {
+        <div class="f-menu" role="menu" aria-label="Post actions" (click)="$event.stopPropagation()">
+          @if (confirmDelete) {
+            <div class="confirm">
+              <p><strong>Delete this post?</strong><br />Its likes and comments go with it.</p>
+              <div class="confirm-actions">
+                <button type="button" class="f-btn f-btn--sm f-btn--outline" (click)="confirmDelete = false">Cancel</button>
+                <button type="button" class="f-btn f-btn--sm f-btn--danger" (click)="deletePost()">Delete</button>
+              </div>
+            </div>
+          } @else {
+            <button type="button" role="menuitem" class="f-menu__item" (click)="copyLink()">
+              <f-icon name="link" [size]="18" /> Copy link
+            </button>
+            <a role="menuitem" class="f-menu__item" [routerLink]="['/flurr', post.id]" (click)="showMenu = false">
+              <f-icon name="chevron-right" [size]="18" /> Open post
+            </a>
+            <div class="f-menu__sep"></div>
+            @if (isOwn) {
+              <button type="button" role="menuitem" class="f-menu__item f-menu__item--danger" (click)="confirmDelete = true">
+                <f-icon name="trash" [size]="18" /> Delete post
+              </button>
+            } @else {
+              <button type="button" role="menuitem" class="f-menu__item" (click)="hidePost()">
+                <f-icon name="eye-off" [size]="18" /> Hide post
+              </button>
+              <button type="button" role="menuitem" class="f-menu__item" (click)="blockUser()">
+                <f-icon name="ban" [size]="18" /> Hide posts from {{ post.author.name.split(' ')[0] }}
+              </button>
+              <button type="button" role="menuitem" class="f-menu__item f-menu__item--danger" [disabled]="post.isReported" (click)="reportPost()">
+                <f-icon name="flag" [size]="18" /> {{ post.isReported ? 'Reported' : 'Report post' }}
+              </button>
+            }
+          }
+        </div>
+      }
     </div>
   </header>
 
-  <ng-container *ngIf="!post?.isHidden; else hiddenTpl">
-    <section class="post-content">
-      <div *ngIf="post?.title" class="journey-title">
-        <strong [innerHTML]="formatHashtags(post?.title)"></strong>
-      </div>
+  @if (!post.isHidden) {
+    <section class="body">
+      @if (post.title) {
+        <span class="journey-chip"><f-icon name="route" [size]="13" /> {{ post.title }}</span>
+      }
 
-      <p class="text" *ngIf="post?.content" [innerHTML]="formatHashtags(post?.content)"></p>
+      @if (post.content) {
+        <p class="text" [innerHTML]="formatHashtags(post.content)" (click)="onTextClick($event)"></p>
+      }
 
-      <div class="media" *ngIf="mediaCount > 0">
-        <!--<ng-container *ngIf="firstMedia?.type === 'video'; else imageTpl">
-          <video class="media-item" controls preload="metadata" [poster]="firstMedia?.thumbnailUrl">
-            <source [src]="firstMedia?.url" [type]="firstMedia?.mime">
-          </video>
-        </ng-container>
-
-        <ng-template #imageTpl>
-          <img class="media-item" loading="lazy" decoding="async" [src]="firstMedia?.url" [alt]="firstMedia?.filename || 'post image'">
-        </ng-template>
-
-        <div class="media-count" *ngIf="mediaCount > 1">+{{ mediaCount - 1 }}</div>-->
-        <p-galleria 
-          [value]="post!.media" 
-          [numVisible]="1" 
-          [circular]="true" 
-          [showItemNavigators]="true" 
-          [showThumbnails]="false" 
-          [showIndicators]="false"
-          [showIndicatorsOnItem]="false"
-          [showItemNavigatorsOnHover]="true"
-          [responsiveOptions]="responsiveOptions" 
-          [containerStyle]="{ 'max-width': '640px', height: 'fit-content' }">
-          <ng-template #item let-item>
-            <ng-container [ngSwitch]="item.type">
-              <!-- Image -->
-              <img *ngSwitchCase="'image'" loading="lazy" decoding="async" [src]="item.url" class="galleria-media-item" />
-              
-              <!-- Video -->
-              <video *ngSwitchCase="'video'" preload="metadata" [src]="item.url" class="galleria-media-item" controls></video>
-            </ng-container>
-          </ng-template>
-        </p-galleria>
-      </div>
+      @if (mediaCount > 0) {
+        <div class="media" [class.is-multi]="mediaCount > 1">
+          <p-galleria
+            [value]="post.media!"
+            [numVisible]="1"
+            [circular]="true"
+            [showItemNavigators]="mediaCount > 1"
+            [showThumbnails]="false"
+            [showIndicators]="mediaCount > 1"
+            [showIndicatorsOnItem]="true"
+            [showItemNavigatorsOnHover]="true"
+            [responsiveOptions]="responsiveOptions"
+            [containerStyle]="{ 'max-width': '100%' }"
+          >
+            <ng-template #item let-item>
+              @if (item.type === 'video') {
+                <video preload="metadata" [src]="item.url" class="media-item" controls playsinline></video>
+              } @else {
+                <img loading="lazy" decoding="async" [src]="item.url" [alt]="item.filename || 'Post image'" class="media-item" />
+              }
+            </ng-template>
+          </p-galleria>
+          @if (mediaCount > 1) {
+            <span class="media-count">{{ mediaCount }} photos</span>
+          }
+        </div>
+      }
     </section>
 
-    <footer class="post-footer">
-      <div class="engagement">
-        <button
-          id="btn_reaction"
-          class="btn reaction"
-          (click)="onReact('like')"
-          [class.liked]="post?.userHasLiked">
-          <img [src]="post?.userHasLiked ? 'assets/icons/post/liked.png' : 'assets/icons/post/like.png'" alt="like">
-          <span class="count">{{ post?.reactions?.['like'] || 0 }}</span>
+    <div class="stats">
+      @if ((post.reactions?.['like'] || 0) > 0) {
+        <span class="stat-likes">
+          <span class="heart-dot"><f-icon name="heart" [size]="11" [filled]="true" [stroke]="2" /></span>
+          {{ post.reactions?.['like'] }}
+        </span>
+      }
+      @if ((post.commentsCount || 0) > 0) {
+        <button type="button" class="stat-comments" (click)="onCommentButton()">
+          {{ post.commentsCount }} {{ post.commentsCount === 1 ? 'comment' : 'comments' }}
         </button>
-
-        <button class="btn" (click)="toggleComments();openCommentPopUp()">
-          <img src="assets/icons/post/comment.png" alt="comment">
-          <span class="count">{{ post?.commentsCount || 0 }}</span>
-        </button>
-
-        <div class="spacer"></div>
-      </div>
-
-      <div class="comment-container" *ngIf="!showComments">
-        <img class="avatar-xs" [src]="currentUser?.avatarUrl || defaultAvatar" alt="me">
-        <div class="comment-pulse">
-          <div class="comment-placeholder" (click)="showComments = true" >Write your comment..</div>
-        </div>
-      </div>
-
-      <div class="comment-box" *ngIf="showComments">
-        <img class="avatar-xs" [src]="currentUser?.avatarUrl || defaultAvatar" alt="me">
-        <input class="comment-input" placeholder="Write your comment.." [(ngModel)]="newComment" (keydown.enter)="submitComment();toggleButton()"     (blur)="onCommentBlur()" autofocus (input)="toggleButton()" >
-        <button class="btn small" (click)="submitComment()" *ngIf="showButton" >Comment</button>
-      </div>
-<comment-tree
-  *ngIf="post && post.comments && post.comments.length!=0"
-  [comments]="[post.comments[post.comments.length-1]]"
-  [currentUser]="currentUser || { name: '', avatarUrl: null }"
-  [flurrId]="post.id "
-  (commentAdded)="onCommentAdded($event)">
-</comment-tree>
-
-
-    </footer>
-  </ng-container>
-
-  <ng-template #hiddenTpl>
-    <div class="hidden-post">
-      <p>This post is hidden.</p>
-      <div class="hidden-actions">
-        <button class="btn small" (click)="restorePost()">Restore</button>
-      </div>
+      }
     </div>
-  </ng-template>
-  
+
+    <footer class="actions">
+      <button type="button" class="action like" [class.is-liked]="post.userHasLiked" [class.burst]="likeBurst"
+        [attr.aria-pressed]="!!post.userHasLiked" (click)="onReact('like')">
+        <f-icon name="heart" [size]="20" [filled]="!!post.userHasLiked" />
+        <span>Like</span>
+      </button>
+      <button type="button" class="action" (click)="onCommentButton()">
+        <f-icon name="comment" [size]="20" />
+        <span>Comment</span>
+      </button>
+      <button type="button" class="action" (click)="share()">
+        <f-icon name="share" [size]="20" />
+        <span>Share</span>
+      </button>
+    </footer>
+
+    @if (expandComments && threadLoading) {
+      <div class="preview"><div class="f-skel" style="height:44px;border-radius:14px"></div></div>
+    }
+    @if (shownComments.length) {
+      <div class="preview" [class.is-full]="expandComments">
+        <comment-tree
+          [comments]="shownComments"
+          [currentUser]="currentUser"
+          [flurrId]="post.id"
+          (commentAdded)="onCommentAdded($event)"
+        />
+        @if (!expandComments && (post.commentsCount || 0) > 1) {
+          <button type="button" class="view-all" (click)="openCommentPopUp()">View all {{ post.commentsCount }} comments</button>
+        }
+      </div>
+    }
+
+    <form class="composer" (ngSubmit)="submitComment()">
+      <img class="me" [src]="myAvatar" alt="" />
+      <div class="composer-field">
+        <input name="comment" [(ngModel)]="newComment" placeholder="Write a comment…" autocomplete="off" aria-label="Write a comment" />
+        @if (newComment.trim()) {
+          <button type="submit" class="send" [disabled]="sendingComment" aria-label="Post comment">
+            <f-icon name="send" [size]="16" />
+          </button>
+        }
+      </div>
+    </form>
+  } @else {
+    <div class="hidden-post">
+      <f-icon name="eye-off" [size]="20" />
+      <p>{{ post.author.isBlocked ? 'You’ve hidden posts from ' + post.author.name + '.' : 'This post is hidden.' }}</p>
+      <button type="button" class="f-btn f-btn--sm f-btn--soft" (click)="post.author.isBlocked = false; restorePost()">Undo</button>
+    </div>
+  }
 </article>
+}

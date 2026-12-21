@@ -1,80 +1,83 @@
-<header>
-  <app-profile-header [profile]="space"></app-profile-header>
-</header>
-
-<div class="layout">
-
-  <nav>
-    <div class="about-card" *ngIf="space">
-      <h3 class="legend">About</h3>
-      <p class="paragraph">{{ space.bio || 'No description yet.' }}</p>
+<div class="space-page">
+  @if (notFound()) {
+    <div class="f-empty f-card missing">
+      <span class="f-empty__icon"><f-icon name="spaces" [size]="28" /></span>
+      <p class="f-empty__title">This space doesn’t exist</p>
+      <p>It may have been deleted, or the link is broken.</p>
+      <a class="f-btn f-btn--primary" routerLink="/spaces">Browse spaces</a>
     </div>
-  </nav>
-
-  <main>
-
-    <!-- Create flurr inside space -->
-    <app-space-flurr-creation-card
-      *ngIf="space"
-      [currentSpaceID]="space.space_id">
-    </app-space-flurr-creation-card>
-
-    <!-- SORT -->
-    <div id="sort-selection">
-      <hr>
-      <span (click)="toggleSortingMethodMenu($event)">
-        Sort by: {{ sortType }}
-        <img src="assets/icons/home/arrow-down.png" />
-      </span>
-
-      <div class="sorting-posts-menu" *ngIf="sortingPostsMethodOpen">
-        <button (click)="sortType='Top'; applySorting(); toggleSortingMethodMenu($event)">
-          Top
-        </button>
-        <button (click)="sortType='Recent'; applySorting(); toggleSortingMethodMenu($event)">
-          Recent
-        </button>
-      </div>
+  } @else if (error()) {
+    <div class="f-empty f-card missing">
+      <span class="f-empty__icon"><f-icon name="info" [size]="28" /></span>
+      <p class="f-empty__title">{{ error() }}</p>
+      <button type="button" class="f-btn f-btn--primary" (click)="loadSpaceFromRoute()">Retry</button>
     </div>
+  } @else {
+    <app-profile-header [profile]="space()" [flurrsCount]="loading() ? null : allPosts().length"
+      (membershipChanged)="onMembershipChanged($event)" />
 
-    <!-- POSTS -->
-    <ng-container *ngIf="!loading; else loadingTpl">
-      <ng-container *ngIf="posts.length > 0; else noPosts">
+    <div class="grid">
+      <aside class="rail rail--left">
+        @if (loading()) {
+          <f-skeleton variant="panel" />
+        } @else {
+          <section class="about f-card">
+            <h2 class="title-panel">About</h2>
+            <p>{{ space()?.bio || 'No description yet.' }}</p>
+            <ul>
+              <li><f-icon name="users" [size]="17" /> {{ space()?.membersCount ?? 0 }} {{ space()?.membersCount === 1 ? 'member' : 'members' }}</li>
+              <li><f-icon name="feed" [size]="17" /> {{ allPosts().length }} {{ allPosts().length === 1 ? 'post' : 'posts' }}</li>
+              <li><f-icon name="globe" [size]="17" /> Public space</li>
+            </ul>
+          </section>
+        }
+      </aside>
 
-        <app-post
-          *ngFor="let p of posts"
-          [post]="$any({
-            id: p.flurr_id,
-            content: p.content,
-            created_at: p.created_at,
-            commentsCount: p.comments_count || 0,
-            poster: p.poster
-          })">
-        </app-post>
+      <main class="f-feed">
+        @if (!loading() && canPost()) {
+          <app-space-flurr-creation-card [currentSpaceID]="space()?.space_id" />
+        }
+        @if (!loading() && !canPost()) {
+          <div class="join-hint">
+            <f-icon name="info" [size]="18" />
+            Join this space to post and take part in discussions.
+          </div>
+        }
 
-      </ng-container>
+        <f-sort-menu label="Discussions" [value]="sortType()" (changed)="sortType.set($event)" />
 
-      <ng-template #noPosts>
-        <p class="no-posts">No posts in this space yet.</p>
-      </ng-template>
-    </ng-container>
+        @if (loading()) {
+          <f-skeleton variant="post" [count]="2" />
+        } @else {
+          @for (p of posts(); track p.id) {
+            <app-post [post]="p" />
+          } @empty {
+            <div class="f-empty f-empty--dashed">
+              <span class="f-empty__icon"><f-icon name="comment" [size]="26" /></span>
+              <p class="f-empty__title">No posts in this space yet</p>
+              <p>{{ canPost() ? 'Start the first discussion.' : 'Join and start the first discussion.' }}</p>
+            </div>
+          }
+        }
+      </main>
 
-    <ng-template #loadingTpl>
-      <p class="loading">Loading space…</p>
-    </ng-template>
-
-  </main>
-
-  <aside>
-    <app-card-panel
-      title="Invite Friends"
-      noItemsMessage="No invitations available"
-      [items]="invitations">
-    </app-card-panel>
-  </aside>
-
-</div>
-
-<div class="loading-screen" *ngIf="loading">
-  <h2>F</h2>
+      <aside class="rail rail--right">
+        @if (loading()) {
+          <f-skeleton variant="panel" />
+        } @else {
+          <app-card-panel title="Members" emptyIcon="users" noItemsMessage="No members yet. Be the first to join." [items]="members()" />
+          <section class="invite f-card">
+            <span class="invite-icon"><f-icon name="user-plus" [size]="22" /></span>
+            <div>
+              <h3>Invite friends</h3>
+              <p>Share a link to this space.</p>
+            </div>
+            <button type="button" class="f-btn f-btn--soft f-btn--sm" (click)="copyInvite()">
+              <f-icon name="link" [size]="15" /> Copy
+            </button>
+          </section>
+        }
+      </aside>
+    </div>
+  }
 </div>

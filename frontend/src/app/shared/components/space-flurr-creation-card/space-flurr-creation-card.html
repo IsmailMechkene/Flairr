@@ -1,19 +1,18 @@
-<div class="flurr-creation-trigger-card">
-  <a href="/profile">
-    <div class="user-info" id="avatar">
-      <img [src]="user()?.avatarImg" alt="User avatar" />
-    </div>
-  </a>
-  
-
-  <div class="flurr-container" role="search">
-    <input
-      id="flurr-post-creation-input"
-      type="text"
-      placeholder="Anything you want to share with the space members ?"
-      aria-label="Create a new Flurr"
-      readonly
-      (click)="openSpaceFlurrCreationDialog()"
-    />
+<section class="composer">
+  <div class="composer-top">
+    <a class="composer-avatar" routerLink="/profile" aria-label="Your profile">
+      <img [src]="user()?.avatarImg || 'assets/images/default-profile-picture.png'" alt="" />
+    </a>
+    <button type="button" class="composer-input" aria-haspopup="dialog" (click)="openSpaceFlurrCreationDialog()">
+      Share something with this space…
+    </button>
   </div>
-</div>
+  <div class="composer-tools">
+    <button type="button" class="composer-tool" (click)="openSpaceFlurrCreationDialog()">
+      <f-icon name="image" [size]="20" class="tint-photo" /><span>Photo / video</span>
+    </button>
+    <button type="button" class="composer-tool" (click)="openSpaceFlurrCreationDialog()">
+      <f-icon name="sparkles" [size]="20" class="tint-mood" /><span>Start a discussion</span>
+    </button>
+  </div>
+</section>

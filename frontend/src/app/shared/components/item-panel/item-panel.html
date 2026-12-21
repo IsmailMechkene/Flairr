@@ -1,27 +1,40 @@
-<div class="item">
-    <div class="left-container">
-        <div class="image-section">
-        <img [src]="info()?.imageUrl" id="photo">
-        <img [src]="info()?.iconUrl" id="icon">
-        </div>
-        <p [class.inline]="info()?.subtitleOnSameLevel">
-        <strong id="title">{{ info()?.title }}</strong>
-        <br *ngIf="!info()?.subtitleOnSameLevel">
-        <span [ngClass]="{
-            'high subtitle': info()?.subtitleOnSameLevel,
-            'low subtitle': !info()?.subtitleOnSameLevel
-        }">
-            {{ info()?.subtitle }}
+@if (info(); as i) {
+  <a class="item" [class.is-link]="!!i.link" [routerLink]="i.link ?? null">
+    <span class="media" [class.square]="i.square">
+      <img [src]="i.imageUrl || fallback" alt="" loading="lazy" decoding="async" (error)="onImgError($event)" />
+      @if (i.withIcon && i.iconName) {
+        <span class="badge" [class]="'badge badge--' + i.iconName">
+          <f-icon [name]="i.iconName" [size]="11" [stroke]="2.4" [filled]="i.iconName === 'heart'" />
         </span>
-        </p>
-    </div>
+      } @else if (i.withIcon && i.iconUrl) {
+        <img class="badge-img" [src]="i.iconUrl" alt="" />
+      }
+    </span>
 
-    <!-- button with dynamic class based on signal -->
-    <button
-        *ngIf="info()?.withButton"
-        (click)="toggleButton()"
-        [class.clicked]="buttonClicked()"
-    >
-        {{ info()?.buttonText }}
-    </button>
-</div>
+    <span class="text" [class.inline]="i.subtitleOnSameLevel">
+      <strong class="title">{{ i.title }}</strong>
+      @if (i.withSubtitle && i.subtitle) {
+        <span class="subtitle">{{ i.subtitle }}</span>
+      }
+    </span>
+
+    @if (i.withButton) {
+      <button
+        type="button"
+        class="f-btn f-btn--sm"
+        [class.f-btn--primary]="isFollow && state() !== 'done'"
+        [class.f-btn--soft]="!isFollow || state() === 'done'"
+        [disabled]="state() === 'busy'"
+        (click)="onButton($event)"
+      >
+        @if (isFollow && state() === 'done') {
+          <f-icon name="check" [size]="14" [stroke]="2.4" /> Requested
+        } @else if (state() === 'busy') {
+          …
+        } @else {
+          {{ i.buttonText }}
+        }
+      </button>
+    }
+  </a>
+}

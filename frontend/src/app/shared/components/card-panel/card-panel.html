@@ -1,17 +1,23 @@
-<div class="container">
-    <header>
-    <h3>{{ title() }}</h3>
-    <a *ngIf="link()" [routerLink]="'/' + link()" title="See all {{ title() }}">See all</a>
-    </header>
-    <main>
-        <h4 *ngIf="items().length == 0" id="no-items-message">
-            {{ noItemsMessage() || 'No items to display.' }}
-        </h4>
-        <div class="items-container">
-            <app-item-panel
-                *ngFor="let item of items()"
-                [info]="item">
-            </app-item-panel>
-        </div>
-    </main>
-</div>
+<section class="panel f-card">
+  <header>
+    <h3 class="title-panel">{{ title() }}</h3>
+    @if (link()) {
+      <a [routerLink]="'/' + link()" [attr.aria-label]="'See all ' + title()">
+        See all <f-icon name="chevron-right" [size]="14" [stroke]="2.2" />
+      </a>
+    }
+  </header>
+
+  @if (items().length === 0) {
+    <div class="empty">
+      <span class="empty-icon"><f-icon [name]="emptyIcon()" [size]="20" /></span>
+      <p>{{ noItemsMessage() || 'Nothing here yet.' }}</p>
+    </div>
+  } @else {
+    <div class="items">
+      @for (item of items(); track item.id) {
+        <app-item-panel [info]="item" />
+      }
+    </div>
+  }
+</section>
