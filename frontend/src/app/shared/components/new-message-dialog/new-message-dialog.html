@@ -1,5 +1,5 @@
-<div class="overlay" (click)="onOverlayClick($event)">
-  <div class="dialog" role="dialog" aria-modal="true" aria-label="New message">
+<ng-template #content>
+  <div class="dialog">
     <header class="head">
       <h2 class="title-dialog">New message</h2>
       <button type="button" class="f-btn f-btn--ghost f-btn--icon f-btn--sm" aria-label="Close" (click)="close()">
@@ -70,4 +70,4 @@
       }
     </div>
   </div>
-</div>
+</ng-template>

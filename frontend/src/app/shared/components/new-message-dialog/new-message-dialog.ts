@@ -1,8 +1,10 @@
-import { Component, ElementRef, EventEmitter, HostListener, OnInit, Output, ViewChild } from '@angular/core';
+import { Component, ElementRef, EventEmitter, OnDestroy, OnInit, Output, TemplateRef, ViewChild, inject } from '@angular/core';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { FormsModule } from '@angular/forms';
 import { supabase } from '../../../core/supabase/supabase.client';
 import { Icon } from '../../ui/icon';
 import { Skeleton } from '../../ui/skeleton';
+import { flairrDialog } from '../../ui/dialog-config';
 
 interface UserSearchResult {
   user_id: string;
@@ -18,10 +20,19 @@ interface UserSearchResult {
   templateUrl: './new-message-dialog.html',
   styleUrls: ['./new-message-dialog.css']
 })
-export class NewMessageDialogComponent implements OnInit {
+/**
+ * Pick someone to message. Present while the parent renders it; shown through
+ * MatDialog so it always covers the whole window, above the header and the
+ * phone tab bar.
+ */
+export class NewMessageDialogComponent implements OnInit, OnDestroy {
+  private dialog = inject(MatDialog);
+  private ref: MatDialogRef<unknown> | null = null;
+
   @Output() userSelected = new EventEmitter<UserSearchResult>();
   @Output() closed = new EventEmitter<void>();
   @ViewChild('searchInput') searchInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('content', { static: true }) content!: TemplateRef<unknown>;
 
   readonly fallback = 'assets/images/default-profile-picture.png';
 
@@ -36,6 +47,15 @@ export class NewMessageDialogComponent implements OnInit {
   private me: string | null = null;
 
   async ngOnInit() {
+    this.ref = this.dialog.open(this.content, flairrDialog(480, undefined, { ariaLabel: 'New message' }));
+    // Escape, backdrop or navigation closed it: tell the parent.
+    this.ref.afterClosed().subscribe(() => {
+      if (this.ref) {
+        this.ref = null;
+        this.closed.emit();
+      }
+    });
+
     setTimeout(() => this.searchInput?.nativeElement.focus(), 80);
 
     const { data } = await supabase.auth.getSession();
@@ -102,13 +122,15 @@ export class NewMessageDialogComponent implements OnInit {
     this.userSelected.emit(user);
   }
 
-  @HostListener('document:keydown.escape')
   close() {
-    this.closed.emit();
+    this.ref?.close();
   }
 
-  onOverlayClick(event: MouseEvent) {
-    if (event.target === event.currentTarget) this.close();
+  ngOnDestroy() {
+    // The parent removed us (e.g. after picking someone): close quietly.
+    const ref = this.ref;
+    this.ref = null;
+    ref?.close();
   }
 
   onImgError(ev: Event) {

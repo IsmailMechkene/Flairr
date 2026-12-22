@@ -1,25 +1,9 @@
-.overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1500;
-  display: grid;
-  place-items: center;
-  padding: var(--sp-4);
-  background: rgba(31, 42, 28, 0.45);
-  backdrop-filter: blur(2px);
-  animation: fade 0.16s ease;
-}
-
 .dialog {
   display: flex;
   flex-direction: column;
-  width: min(480px, 100%);
   height: min(600px, 86dvh);
-  border-radius: var(--radius-panel);
-  background: var(--surface);
-  box-shadow: var(--shadow-lg);
-  overflow: hidden;
-  animation: f-pop-in 0.2s var(--ease);
+  color: var(--ink);
+  font-family: var(--font-text);
 }
 
 .head {
@@ -135,10 +119,8 @@
   color: var(--leaf-ink);
 }
 
-@keyframes fade { from { opacity: 0; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-@media (max-width: 560px) {
-  .overlay { padding: 0; place-items: end stretch; }
-  .dialog { width: 100%; height: 88dvh; border-radius: var(--radius-panel) var(--radius-panel) 0 0; }
+@media (max-width: 640px) {
+  .dialog { height: 88dvh; }
 }

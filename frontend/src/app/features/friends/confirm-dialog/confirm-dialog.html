@@ -1,16 +1,14 @@
-@if (open) {
-  <div class="overlay" (click)="!busy && cancel.emit()">
-    <div class="dialog" role="alertdialog" aria-modal="true" [attr.aria-label]="title" (click)="$event.stopPropagation()">
-      <span class="icon"><f-icon name="info" [size]="24" /></span>
-      <h3 class="title-dialog">{{ title }}</h3>
-      <p>{{ message }}</p>
+<ng-template #content>
+  <div class="dialog">
+    <span class="icon"><f-icon name="info" [size]="24" /></span>
+    <h3 class="title-dialog">{{ title }}</h3>
+    <p>{{ message }}</p>
 
-      <div class="actions">
-        <button type="button" class="f-btn f-btn--outline" [disabled]="busy" (click)="cancel.emit()">Cancel</button>
-        <button type="button" class="f-btn f-btn--danger" [disabled]="busy" (click)="confirm.emit()">
-          {{ busy ? 'Working…' : confirmLabel }}
-        </button>
-      </div>
+    <div class="actions">
+      <button type="button" class="f-btn f-btn--outline" [disabled]="busy" (click)="cancel.emit()">Cancel</button>
+      <button type="button" class="f-btn f-btn--danger" [disabled]="busy" (click)="confirm.emit()">
+        {{ busy ? 'Working…' : confirmLabel }}
+      </button>
     </div>
   </div>
-}
+</ng-template>
