@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { getSupabase } from '../../core/supabase/supabase.client';
-import { userSignUp } from '../../shared/model/user/usersignun.type';
+import { userSignUp } from '../../shared/model/user-signup.type';
 import { AuthBrand } from '../auth-shared/auth-brand';
 import { Icon } from '../../shared/ui/icon';
 

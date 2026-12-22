@@ -24,8 +24,8 @@ import { Visibility, visibilityOption } from '../../../utils/visibility';
 
 import { CommentPopUp, CommentDialogResult } from '../comment-pop-up/comment-pop-up';
 import { CommentTree } from '../comment-tree/comment-tree';
-import { PostInfo } from '../../../model/post/post-info.type';
-import { MediaItem } from '../../../model/post/media-item.type';
+import { PostInfo } from '../../../model/post-info.type';
+import { MediaItem } from '../../../model/media-item.type';
 import { supabase } from '../../../../core/supabase/supabase.client';
 import { UserService } from '../../../../core/services/user.service';
 import { FriendsService } from '../../../../core/services/friends.service';

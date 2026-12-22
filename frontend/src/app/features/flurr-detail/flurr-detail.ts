@@ -8,7 +8,7 @@ import { CardPanel } from '../../shared/components/card-panel/card-panel';
 import { supabase } from '../../core/supabase/supabase.client';
 import { UserService } from '../../core/services/user.service';
 import { AuthService } from '../../core/auth/auth.service';
-import { PostInfo } from '../../shared/model/post/post-info.type';
+import { PostInfo } from '../../shared/model/post-info.type';
 import { loadCommentCountsByFlurr } from '../../shared/utils/comment-counts';
 import { DEFAULT_AVATAR, loadNotificationsPanel, loadSpaceSuggestions } from '../../shared/utils/panels';
 import { Skeleton } from '../../shared/ui/skeleton';

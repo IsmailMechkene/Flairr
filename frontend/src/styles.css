@@ -751,27 +751,6 @@ hr {
   text-decoration: underline;
 }
 
-.close-btn {
-  border: none;
-  background-image: url('/assets/icons/general-icons/close-symbol.png');
-  background-size: 80%;
-  background-position: center center;
-  background-color: transparent;
-  border-radius: 10px;
-  width: 35px;
-  height: 35px;
-  font-size: 1.6em;
-  cursor: pointer;
-  margin-right: 10px;
-  transition: background-color 0.3s ease, background-image 0.3s ease;
-}
-
-.close-btn:hover {
-  background-color: var(--leaf-ink);
-  background-image: url('/assets/icons/general-icons/close-symbol-hover.png');
-  color: #fff;
-}
-
 /* Startup splash, shown only until the app first renders. Page changes use
    in-place skeletons instead (see SkeletonComponent). */
 .pre-loading-screen {

@@ -1,4 +1,4 @@
-import { CommentNode } from "../../components/post-components/comment-tree/comment-node";
+import { CommentNode } from "../components/post-components/comment-tree/comment-node";
 import { MediaItem } from "./media-item.type";
 
 export interface PostInfo {

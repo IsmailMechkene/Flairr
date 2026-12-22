@@ -1,6 +1,6 @@
 // src/app/core/services/user.service.ts - FIXED VERSION
 import { Injectable, signal } from '@angular/core';
-import { User } from '../../shared/model/classes/user';
+import { User } from '../../shared/model/user';
 import { getSupabase } from '../supabase/supabase.client';
 
 @Injectable({
