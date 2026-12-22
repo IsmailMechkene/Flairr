@@ -96,12 +96,12 @@ textarea:focus-visible { box-shadow: none; }
   height: 34px;
   border: none;
   border-radius: 50%;
-  background: var(--leaf-ink);
+  background: var(--accent);
   color: #fff;
   transition: background-color 0.18s, opacity 0.18s, transform 0.12s;
 }
 
-.send:hover:not(:disabled) { background: var(--leaf-strong); }
+.send:hover:not(:disabled) { background: var(--accent-strong); }
 .send:active:not(:disabled) { transform: scale(0.92); }
 .send:disabled { opacity: 0.4; }
 

@@ -35,6 +35,21 @@
   --line-soft: #EBF0DC;
   --danger: #B3412E;
   --danger-soft: #FBEAE6;
+  --warn: #B7791F;
+
+  /* Fills that carry white text. Same as leaf-ink / danger in light mode;
+     dark mode splits them, since a green bright enough to read as text on
+     a dark card is too bright to put white text on. */
+  --accent: #508055;
+  --accent-strong: #456F4A;
+  --danger-fill: #B3412E;
+
+  --skel: #E8EDDB;
+  --skel-shine: rgba(255, 255, 255, 0.65);
+  --toast-bg: #1F2A1C;
+  --backdrop: rgba(31, 42, 28, 0.45);
+
+  color-scheme: light;
 
   --font-text: "anek-bangla-variable", "Segoe UI", system-ui, sans-serif;
   --font-logo: "Pacifico", cursive;
@@ -90,6 +105,63 @@
     --title-dialog: 1.3rem;
     --radius-panel: 18px;
   }
+}
+
+/* =====================================================================
+   Dark theme: the same forest palette at night. Set on <html> by the
+   inline script in index.html (before first paint) and by ThemeService.
+   Surfaces step up in lightness (paper < surface < field), text goes
+   light sage, and accents brighten so they still read on dark cards.
+   ===================================================================== */
+:root[data-theme='dark'] {
+  --paper: #11160F;
+  --paper-deep: #0C100B;
+  --surface: #1A2117;
+  --field: #232C20;
+  --line: #34412F;
+  --line-soft: #283224;
+  --sage: #5F7F55;
+  --sage-soft: #243320;
+  --leaf: #6FA875;
+  --leaf-ink: #8CC492;      /* 8:1 on surface */
+  --leaf-strong: #A7D6A6;
+  --forest: #D3E2C4;
+  --ink: #E6ECDD;
+  --muted: #A2AE99;         /* 7:1 on surface */
+  --danger: #F08F7C;
+  --danger-soft: #3A211C;
+  --warn: #E3A54A;
+
+  --accent: #3F7A47;        /* 5:1 with white */
+  --accent-strong: #458350;
+  --danger-fill: #C0432D;
+
+  --skel: #262F22;
+  --skel-shine: rgba(255, 255, 255, 0.06);
+  --toast-bg: #2E3A2A;
+  --backdrop: rgba(0, 0, 0, 0.6);
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 4px 20px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.55);
+  --focus-ring: 0 0 0 3px rgba(111, 168, 117, 0.5);
+
+  --primary-color: var(--paper);
+  --secondary-color: var(--sage);
+  --third-color: var(--leaf);
+  --fourth-color: var(--forest);
+
+  color-scheme: dark;
+}
+
+/* A gentle cross-fade when the theme is switched (not on page load). */
+:root.theme-switching,
+:root.theme-switching *,
+:root.theme-switching *::before,
+:root.theme-switching *::after {
+  transition: background-color 0.25s var(--ease), border-color 0.25s var(--ease),
+    color 0.25s var(--ease), fill 0.25s var(--ease) !important;
 }
 
 * {
@@ -159,7 +231,7 @@ button:focus-visible {
 }
 
 ::selection {
-  background: var(--sage);
+  background: color-mix(in srgb, var(--sage) 70%, var(--surface));
   color: var(--ink);
 }
 
@@ -221,11 +293,11 @@ button:focus-visible {
 .f-btn--icon { width: 40px; padding: 0; }
 .f-btn--icon.f-btn--sm { width: 32px; }
 
-.f-btn--primary { background: var(--leaf-ink); color: #fff; }
-.f-btn--primary:hover:not(:disabled) { background: var(--leaf-strong); }
+.f-btn--primary { background: var(--accent); color: #fff; }
+.f-btn--primary:hover:not(:disabled) { background: var(--accent-strong); }
 
 .f-btn--soft { background: var(--sage-soft); color: var(--leaf-strong); }
-.f-btn--soft:hover:not(:disabled) { background: #d6e5c6; }
+.f-btn--soft:hover:not(:disabled) { background: color-mix(in srgb, var(--sage-soft), var(--sage) 25%); }
 
 .f-btn--outline { background: var(--surface); color: var(--forest); border-color: var(--line); }
 .f-btn--outline:hover:not(:disabled) { border-color: var(--sage); background: var(--field); }
@@ -233,11 +305,11 @@ button:focus-visible {
 .f-btn--ghost { background: transparent; color: var(--forest); }
 .f-btn--ghost:hover:not(:disabled) { background: var(--field); }
 
-.f-btn--danger { background: var(--danger); color: #fff; }
-.f-btn--danger:hover:not(:disabled) { background: #96351f; }
+.f-btn--danger { background: var(--danger-fill); color: #fff; }
+.f-btn--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger-fill), #000 16%); }
 
 .f-btn--danger-soft { background: var(--danger-soft); color: var(--danger); }
-.f-btn--danger-soft:hover:not(:disabled) { background: #f6d9d2; }
+.f-btn--danger-soft:hover:not(:disabled) { background: color-mix(in srgb, var(--danger-soft), var(--danger) 10%); }
 
 /* =====================================================================
    Surfaces
@@ -268,7 +340,7 @@ button:focus-visible {
   height: 18px;
   padding: 0 5px;
   border-radius: var(--radius-pill);
-  background: var(--danger);
+  background: var(--danger-fill);
   color: #fff;
   font-size: 0.68rem;
   font-weight: 700;
@@ -461,7 +533,7 @@ button:focus-visible {
 .f-skel {
   position: relative;
   overflow: hidden;
-  background: #e8eddb;
+  background: var(--skel);
   border-radius: var(--radius-control);
 }
 
@@ -470,7 +542,7 @@ button:focus-visible {
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+  background: linear-gradient(90deg, transparent, var(--skel-shine), transparent);
   animation: f-shimmer 1.3s infinite;
 }
 
@@ -513,7 +585,7 @@ button:focus-visible {
    Material dialogs
    ===================================================================== */
 .cdk-overlay-backdrop.cdk-overlay-dark-backdrop {
-  background: rgba(31, 42, 28, 0.45);
+  background: var(--backdrop);
   backdrop-filter: blur(2px);
 }
 

@@ -11,9 +11,9 @@
 .bars i { width: 28px; height: 5px; border-radius: 3px; background: var(--line); transition: background-color 0.2s; }
 
 .strength--weak { color: var(--danger); }
-.strength--weak .bars i:nth-child(1) { background: var(--danger); }
-.strength--medium { color: #b7791f; }
-.strength--medium .bars i:nth-child(-n + 2) { background: #d9a03a; }
+.strength--weak .bars i:nth-child(1) { background: var(--danger-fill); }
+.strength--medium { color: var(--warn); }
+.strength--medium .bars i:nth-child(-n + 2) { background: var(--warn); }
 .strength--strong { color: var(--leaf-strong); }
 .strength--strong .bars i { background: var(--leaf); }
 

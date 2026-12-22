@@ -26,9 +26,9 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  border: 3px solid #fff;
+  border: 3px solid var(--surface);
   border-radius: 50%;
-  background: var(--leaf-ink);
+  background: var(--accent);
   color: #fff;
   transform-origin: 70% 70%;
   animation: wave 1.6s ease-in-out 0.2s 2;

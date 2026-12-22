@@ -5,8 +5,8 @@
   gap: var(--sp-4);
   padding: var(--sp-6);
   background:
-    radial-gradient(circle at 100% 0%, rgba(157, 192, 139, 0.45), transparent 55%),
-    linear-gradient(135deg, #ffffff 0%, var(--field) 100%);
+    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--sage) 45%, transparent), transparent 55%),
+    linear-gradient(135deg, var(--surface) 0%, var(--field) 100%);
 }
 
 .intro p { margin-top: var(--sp-1); color: var(--muted); }
@@ -18,7 +18,7 @@
   width: 60px;
   height: 60px;
   border-radius: 18px;
-  background: var(--leaf-ink);
+  background: var(--accent);
   color: #fff;
   box-shadow: var(--shadow-md);
   transform: rotate(-6deg);
@@ -120,7 +120,7 @@
   transition: background-color 0.18s, color 0.18s;
 }
 
-.seg button.is-active { background: var(--leaf-ink); color: #fff; }
+.seg button.is-active { background: var(--accent); color: #fff; }
 .seg .seg-new { flex: 0 0 38px; background: var(--sage-soft); color: var(--leaf-strong); }
 
 @media (max-width: 1260px) {

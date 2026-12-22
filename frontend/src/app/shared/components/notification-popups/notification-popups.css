@@ -69,7 +69,7 @@
   height: 22px;
   border: 2px solid var(--surface);
   border-radius: 50%;
-  background: var(--leaf);
+  background: var(--accent);
   color: #fff;
 }
 

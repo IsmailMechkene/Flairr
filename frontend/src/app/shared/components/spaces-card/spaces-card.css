@@ -51,7 +51,7 @@
 }
 
 .tab.is-active { background: var(--sage-soft); color: var(--leaf-strong); }
-.tab.is-active .tab-icon { background: var(--leaf-ink); color: #fff; }
+.tab.is-active .tab-icon { background: var(--accent); color: #fff; }
 
 .divider { height: 1px; background: var(--line-soft); margin: var(--sp-1) 0; }
 

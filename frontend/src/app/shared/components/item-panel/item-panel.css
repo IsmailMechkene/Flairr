@@ -43,14 +43,14 @@
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  border: 2px solid #fff;
-  background: var(--leaf-ink);
+  border: 2px solid var(--surface);
+  background: var(--accent);
   color: #fff;
 }
 
 .badge--heart { background: #d9534f; }
 .badge--comment { background: #4f8cc9; }
-.badge--user-plus { background: var(--leaf-ink); }
+.badge--user-plus { background: var(--accent); }
 
 .badge-img {
   position: absolute;

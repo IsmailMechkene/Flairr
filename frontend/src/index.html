@@ -6,6 +6,18 @@
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <!-- Apply the saved theme before first paint, so dark mode never flashes
+         white. Same storage key as ThemeService. -->
+    <script>
+      (function () {
+        var dark = false;
+        try {
+          var pref = localStorage.getItem('flairr-theme');
+          dark = pref === 'dark' || (pref !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        } catch (e) {}
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      })();
+    </script>
     <!-- Open connections to the font hosts early, in parallel with the HTML. -->
     <link rel="preconnect" href="https://use.typekit.net" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />

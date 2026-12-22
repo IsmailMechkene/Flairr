@@ -14,9 +14,9 @@
   width: 72px;
   height: 72px;
   padding: 0;
-  border: 3px solid #fff;
+  border: 3px solid var(--surface);
   border-radius: 22px;
-  background: var(--leaf-ink);
+  background: var(--accent);
   box-shadow: var(--shadow-md);
   overflow: visible;
 }
@@ -40,7 +40,7 @@
   place-items: center;
   width: 28px;
   height: 28px;
-  border: 2px solid #fff;
+  border: 2px solid var(--surface);
   border-radius: 50%;
   background: var(--surface);
   color: var(--leaf-ink);

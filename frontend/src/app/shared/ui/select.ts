@@ -191,7 +191,7 @@ let nextId = 0;
       }
       :host(.f-select--chip) .trigger:hover { border-color: var(--sage); background: var(--field); }
       :host(.f-select--soft) .trigger { border-color: transparent; background: var(--sage-soft); color: var(--leaf-strong); }
-      :host(.f-select--soft) .trigger:hover { border-color: transparent; background: #d8e5c9; }
+      :host(.f-select--soft) .trigger:hover { border-color: transparent; background: color-mix(in srgb, var(--sage-soft), var(--sage) 25%); }
       :host(.f-select--soft) .lead,
       :host(.f-select--soft) .caret { color: var(--leaf-strong); }
 
@@ -251,7 +251,7 @@ let nextId = 0;
         color: var(--forest);
       }
       .opt-icon.has-hint { width: 32px; height: 32px; }
-      .option.is-selected .opt-icon { background: var(--leaf-ink); color: #fff; }
+      .option.is-selected .opt-icon { background: var(--accent); color: #fff; }
       .opt-text { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.25; }
       .opt-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .opt-text small { color: var(--muted); font-size: var(--text-xs); font-weight: 500; }

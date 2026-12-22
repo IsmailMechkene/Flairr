@@ -38,9 +38,9 @@ export const appConfig: ApplicationConfig = {
     providePrimeNG({
       theme: {
         preset: Aura,
-        // disable automatic dark-mode selection so Aura always uses the light tokens
+        // Follow Flairr's own theme switch (ThemeService), not the OS setting directly
         options: {
-          darkModeSelector: 'none'
+          darkModeSelector: '[data-theme="dark"]'
         }
       }
     })

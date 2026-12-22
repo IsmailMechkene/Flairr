@@ -164,6 +164,26 @@
             <f-icon name="bookmark" [size]="18" /> Saved
           </a>
           <div class="f-menu__sep"></div>
+          <div class="theme-row" role="group" aria-labelledby="theme-label">
+            <span class="theme-label" id="theme-label">
+              <f-icon [name]="theme.theme() === 'dark' ? 'moon' : 'sun'" [size]="18" /> Theme
+            </span>
+            <div class="theme-seg">
+              @for (opt of themeOptions; track opt.value) {
+                <button
+                  type="button"
+                  [class.is-active]="theme.pref() === opt.value"
+                  [attr.aria-pressed]="theme.pref() === opt.value"
+                  [attr.aria-label]="opt.label"
+                  [title]="opt.label"
+                  (click)="theme.set(opt.value)"
+                >
+                  <f-icon [name]="opt.icon" [size]="16" />
+                </button>
+              }
+            </div>
+          </div>
+          <div class="f-menu__sep"></div>
           <button type="button" class="f-menu__item f-menu__item--danger" role="menuitem" (click)="openLogoutDialog()">
             <f-icon name="logout" [size]="18" /> Log out
           </button>

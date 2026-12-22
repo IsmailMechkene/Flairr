@@ -105,7 +105,7 @@
   padding: 0 10px 0 3px;
   border: none;
   border-radius: var(--radius-pill);
-  background: var(--leaf-ink);
+  background: var(--accent);
   color: #fff;
   font-size: var(--text-xs);
   font-weight: 650;
@@ -150,7 +150,7 @@
   transition: background-color 0.15s, border-color 0.15s;
 }
 
-.person.is-selected .tick { border-color: var(--leaf-ink); background: var(--leaf-ink); color: #fff; }
+.person.is-selected .tick { border-color: var(--accent); background: var(--accent); color: #fff; }
 
 .empty {
   padding: var(--sp-5) var(--sp-3);

@@ -68,7 +68,7 @@
   height: 20px;
   padding: 0 6px;
   border-radius: var(--radius-pill);
-  background: var(--leaf-ink);
+  background: var(--accent);
   color: #fff;
   font-size: 0.7rem;
   font-weight: 700;

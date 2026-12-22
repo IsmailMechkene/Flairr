@@ -374,12 +374,12 @@
   height: 32px;
   border: none;
   border-radius: 50%;
-  background: var(--leaf-ink);
+  background: var(--accent);
   color: #fff;
   animation: f-pop-in 0.16s var(--ease);
 }
 
-.send:hover:not(:disabled) { background: var(--leaf-strong); }
+.send:hover:not(:disabled) { background: var(--accent-strong); }
 .send:disabled { opacity: 0.5; }
 
 /* ---------- hidden ---------- */

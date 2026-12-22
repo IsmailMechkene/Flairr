@@ -59,10 +59,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-.tab-count.is-alert { background: var(--danger); color: #fff; }
+.tab-count.is-alert { background: var(--danger-fill); color: #fff; }
 
 .tab.is-active { background: var(--sage-soft); color: var(--leaf-strong); }
-.tab.is-active .tab-icon { background: var(--leaf-ink); color: #fff; }
+.tab.is-active .tab-icon { background: var(--accent); color: #fff; }
 .tab.is-active .tab-count:not(.is-alert) { background: var(--surface); color: var(--leaf-strong); }
 
 /* Narrow: a horizontal, scrollable tab strip. */
@@ -82,6 +82,6 @@
   }
   .tab-icon { display: none; }
   .tab-name { flex: none; }
-  .tab.is-active { background: var(--leaf-ink); color: #fff; }
+  .tab.is-active { background: var(--accent); color: #fff; }
   .tab.is-active .tab-count:not(.is-alert) { background: rgba(255, 255, 255, 0.22); color: #fff; }
 }

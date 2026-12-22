@@ -1,6 +1,6 @@
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { FlurrHeaderComponent } from './shared/components/flurr-header/flurr-header';
+import { ThemeService } from './core/services/theme.service';
 
 @Component({
   selector: 'app-root',
@@ -12,4 +12,8 @@ import { FlurrHeaderComponent } from './shared/components/flurr-header/flurr-hea
 })
 export class App {
   protected readonly title = signal('Flairr');
+
+  // Created at startup on every page (including sign-in), so "system" keeps
+  // following the OS setting even where the header with the switch isn't shown.
+  private readonly theme = inject(ThemeService);
 }

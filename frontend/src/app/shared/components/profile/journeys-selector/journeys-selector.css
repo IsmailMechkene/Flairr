@@ -34,7 +34,7 @@
   font-weight: 700;
 }
 
-.year.is-active { border-color: var(--leaf-ink); background: var(--leaf-ink); color: #fff; }
+.year.is-active { border-color: var(--accent); background: var(--accent); color: #fff; }
 
 .list {
   display: flex;
@@ -112,7 +112,7 @@
 .date { color: var(--muted); font-size: var(--text-xs); }
 
 .journey.is-active { background: var(--sage-soft); color: var(--leaf-strong); }
-.journey.is-active .dot { background: var(--leaf-ink); color: #fff; }
+.journey.is-active .dot { background: var(--accent); color: #fff; }
 
 .empty {
   padding: var(--sp-3);

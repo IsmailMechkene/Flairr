@@ -159,13 +159,13 @@ export type SkeletonVariant =
 
       .sk-profile-card { display: flex; flex-direction: column; gap: 10px; padding: var(--sp-4); position: relative; }
       .sk-banner { height: 92px; border-radius: var(--radius-item); }
-      .sk-avatar-over { margin: -44px auto 4px; border: 4px solid #fff; }
+      .sk-avatar-over { margin: -44px auto 4px; border: 4px solid var(--surface); }
       .sk-stats { height: 58px; border-radius: var(--radius-item); margin-top: 6px; }
 
       .sk-profile-header { overflow: hidden; }
       .sk-cover { height: 220px; border-radius: 0; }
       .sk-ph-body { display: flex; align-items: flex-end; gap: 20px; padding: 0 var(--sp-6) var(--sp-6); }
-      .sk-ph-avatar { width: 128px; height: 128px; margin-top: -56px; border: 5px solid #fff; }
+      .sk-ph-avatar { width: 128px; height: 128px; margin-top: -56px; border: 5px solid var(--surface); }
 
       .sk-person { display: flex; flex-direction: column; gap: 10px; padding: var(--sp-3) var(--sp-3) var(--sp-4); }
       .sk-person-banner { height: 84px; border-radius: var(--radius-item); }

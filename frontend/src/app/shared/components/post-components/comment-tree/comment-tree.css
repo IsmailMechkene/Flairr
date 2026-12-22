@@ -103,10 +103,10 @@ a.name[href]:hover { text-decoration: underline; }
   height: 36px;
   border: none;
   border-radius: 50%;
-  background: var(--leaf-ink);
+  background: var(--accent);
   color: #fff;
   transition: background-color 0.18s, opacity 0.18s;
 }
 
-.send:hover:not(:disabled) { background: var(--leaf-strong); }
+.send:hover:not(:disabled) { background: var(--accent-strong); }
 .send:disabled { opacity: 0.4; }

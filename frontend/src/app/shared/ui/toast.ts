@@ -79,7 +79,7 @@ export class ToastService {
         width: 100%;
         padding: 10px 10px 10px 12px;
         border-radius: var(--radius-item);
-        background: var(--ink);
+        background: var(--toast-bg);
         color: #f4f7ea;
         box-shadow: var(--shadow-lg);
         font-size: 0.92rem;
@@ -95,8 +95,8 @@ export class ToastService {
         background: rgba(255, 255, 255, 0.12);
         flex-shrink: 0;
       }
-      .toast--success .dot { background: var(--leaf); color: #fff; }
-      .toast--error .dot { background: var(--danger); color: #fff; }
+      .toast--success .dot { background: var(--accent); color: #fff; }
+      .toast--error .dot { background: var(--danger-fill); color: #fff; }
       .text { flex: 1; line-height: 1.35; }
       .act {
         border: none;

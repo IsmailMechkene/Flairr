@@ -17,6 +17,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { supabase } from '../../../core/supabase/supabase.client';
 import { UserService } from '../../../core/services/user.service';
 import { NotificationsService } from '../../../core/services/notifications.service';
+import { ThemePref, ThemeService } from '../../../core/services/theme.service';
 import { Icon } from '../../ui/icon';
 import { flairrDialog } from '../../ui/dialog-config';
 
@@ -42,6 +43,13 @@ export class FlurrHeaderComponent implements OnInit {
   private userService = inject(UserService);
   private notifications = inject(NotificationsService);
   private destroyRef = inject(DestroyRef);
+  readonly theme = inject(ThemeService);
+
+  readonly themeOptions: { value: ThemePref; label: string; icon: string }[] = [
+    { value: 'light', label: 'Light', icon: 'sun' },
+    { value: 'dark', label: 'Dark', icon: 'moon' },
+    { value: 'system', label: 'Match system', icon: 'monitor' },
+  ];
 
   @ViewChild('searchInput') searchInput?: ElementRef<HTMLInputElement>;
 

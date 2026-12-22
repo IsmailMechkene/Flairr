@@ -37,7 +37,7 @@ button.is-active {
   min-width: 20px;
   padding: 1px 6px;
   border-radius: var(--radius-pill);
-  background: rgba(31, 42, 28, 0.07);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
   font-size: 0.72rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;

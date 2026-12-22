@@ -32,7 +32,7 @@
 }
 
 .item:hover { background: var(--field); }
-.item.is-unread { background: #f4f8ec; }
+.item.is-unread { background: color-mix(in srgb, var(--sage-soft) 50%, var(--surface)); }
 .item.is-unread:hover { background: var(--sage-soft); }
 
 .media {
@@ -62,8 +62,8 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  border: 2px solid #fff;
-  background: var(--leaf-ink);
+  border: 2px solid var(--surface);
+  background: var(--accent);
   color: #fff;
 }
 

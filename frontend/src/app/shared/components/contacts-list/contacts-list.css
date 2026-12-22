@@ -67,7 +67,7 @@
 }
 
 .filters button:hover { border-color: var(--sage); }
-.filters button.is-active { border-color: var(--leaf-ink); background: var(--leaf-ink); color: #fff; }
+.filters button.is-active { border-color: var(--accent); background: var(--accent); color: #fff; }
 
 .list {
   flex: 1;

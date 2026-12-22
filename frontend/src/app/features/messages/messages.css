@@ -34,8 +34,8 @@
   text-align: center;
   color: var(--muted);
   background:
-    radial-gradient(circle at 20% 15%, rgba(157, 192, 139, 0.22), transparent 40%),
-    radial-gradient(circle at 85% 85%, rgba(96, 153, 102, 0.14), transparent 45%);
+    radial-gradient(circle at 20% 15%, color-mix(in srgb, var(--sage) 22%, transparent), transparent 40%),
+    radial-gradient(circle at 85% 85%, color-mix(in srgb, var(--leaf) 14%, transparent), transparent 45%);
 }
 
 .placeholder p { max-width: 340px; line-height: 1.5; margin-bottom: var(--sp-3); }
@@ -62,7 +62,7 @@
   bottom: 0;
   width: 68px;
   height: 56px;
-  background: var(--leaf-ink);
+  background: var(--accent);
   color: #fff;
   border-bottom-left-radius: 6px;
   animation: float 3s ease-in-out infinite;

@@ -34,7 +34,7 @@
   height: 144px;
   margin-top: -64px;
   border-radius: 50%;
-  border: 5px solid #fff;
+  border: 5px solid var(--surface);
   object-fit: cover;
   background: var(--field);
   box-shadow: var(--shadow-md);

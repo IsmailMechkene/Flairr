@@ -298,8 +298,8 @@ let nextId = 0;
       button.cell:hover:not(:disabled) { background: var(--field); }
       .cell.is-today { box-shadow: inset 0 0 0 1px var(--sage); }
       .cell.is-selected,
-      .cell.is-selected:hover { background: var(--leaf-ink) !important; color: #fff; font-weight: 700; }
-      .cell:disabled { color: #b9c2ad; cursor: not-allowed; }
+      .cell.is-selected:hover { background: var(--accent) !important; color: #fff; font-weight: 700; }
+      .cell:disabled { color: color-mix(in srgb, var(--muted) 45%, var(--surface)); cursor: not-allowed; }
 
       .grid { display: grid; gap: 4px; }
       .months { grid-template-columns: repeat(3, 1fr); }

@@ -88,7 +88,7 @@ const SHEETS: Record<Sheet, { title: string; icon: string; body: string[] }> = {
         display: grid;
         place-items: center;
         padding: var(--sp-4);
-        background: rgba(31, 42, 28, 0.45);
+        background: var(--backdrop);
         backdrop-filter: blur(2px);
         animation: fade 0.18s ease;
       }

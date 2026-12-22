@@ -51,14 +51,14 @@ import { Icon } from '../../shared/ui/icon';
         padding: var(--sp-7) var(--sp-8);
         overflow: hidden;
         color: #f2f6e6;
-        background: linear-gradient(155deg, #2f3e2b 0%, var(--forest) 45%, #4f7a50 100%);
+        background: linear-gradient(155deg, #2f3e2b 0%, #40513b 45%, #4f7a50 100%);
       }
       .glow { position: absolute; border-radius: 50%; filter: blur(60px); opacity: 0.55; pointer-events: none; }
-      .g1 { width: 380px; height: 380px; top: -120px; right: -100px; background: var(--leaf); }
-      .g2 { width: 300px; height: 300px; bottom: -120px; left: -80px; background: var(--sage); opacity: 0.35; }
+      .g1 { width: 380px; height: 380px; top: -120px; right: -100px; background: #609966; }
+      .g2 { width: 300px; height: 300px; bottom: -120px; left: -80px; background: #9dc08b; opacity: 0.35; }
       .logo { position: relative; font-family: var(--font-logo); font-size: 2.2rem; line-height: 1; }
       .pitch { position: relative; max-width: 460px; }
-      .kicker { color: var(--sage); font-size: var(--text-small); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+      .kicker { color: #9dc08b; font-size: var(--text-small); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
       h1 {
         margin: var(--sp-3) 0 var(--sp-6);
         font-stretch: var(--heading-stretch);
@@ -72,13 +72,13 @@ import { Icon } from '../../shared/ui/icon';
       li span {
         display: grid; place-items: center; flex-shrink: 0;
         width: 36px; height: 36px; border-radius: 11px;
-        background: rgba(255, 255, 255, 0.1); color: var(--sage);
+        background: rgba(255, 255, 255, 0.1); color: #9dc08b;
       }
       .mock { position: relative; align-self: flex-end; width: min(340px, 100%); }
       .mock-card {
         padding: var(--sp-4);
         border-radius: var(--radius-panel);
-        background: #fff;
+        background: var(--surface);
         color: var(--ink);
         box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
         transform: rotate(2.5deg);
