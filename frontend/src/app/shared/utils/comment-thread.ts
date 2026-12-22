@@ -1,6 +1,7 @@
 import { supabase } from '../../core/supabase/supabase.client';
 import { CommentNode } from '../components/post-components/comment-tree/comment-node';
 import { fetchCommentSubtrees } from './comment-counts';
+import { notify } from './notify';
 
 const DEFAULT_AVATAR = 'assets/images/default-profile-picture.png';
 
@@ -104,12 +105,7 @@ export async function addRootComment(
     throw linkErr;
   }
 
-  if (posterId && posterId !== uid) {
-    supabase
-      .from('notifications')
-      .insert([{ user_id: posterId, actor_id: uid, flurr_id: flurrId, type: 'comment', content: 'commented on your post', created_at: new Date().toISOString() }])
-      .then(() => {}, () => {});
-  }
+  notify({ to: posterId, from: uid, type: 'comment', content: 'commented on your post', flurrId });
 
   return commentFromRow(row);
 }
@@ -132,12 +128,7 @@ export async function addReply(
   if (error || !row) throw error ?? new Error('Reply not saved');
 
   const parentAuthor = parent.userId ?? parent.author?.userId;
-  if (parentAuthor && parentAuthor !== uid) {
-    supabase
-      .from('notifications')
-      .insert([{ user_id: parentAuthor, actor_id: uid, flurr_id: flurrId || null, type: 'reply', content: 'replied to your comment', created_at: new Date().toISOString() }])
-      .then(() => {}, () => {});
-  }
+  notify({ to: parentAuthor, from: uid, type: 'reply', content: 'replied to your comment', flurrId });
 
   return commentFromRow(row);
 }

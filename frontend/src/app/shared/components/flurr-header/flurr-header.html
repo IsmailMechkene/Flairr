@@ -113,10 +113,11 @@
       <f-icon name="search" [size]="22" />
     </button>
 
-    <a class="icon-btn" routerLink="/notifications" routerLinkActive="is-active" aria-label="Notifications" title="Notifications">
+    <a class="icon-btn" routerLink="/notifications" routerLinkActive="is-active"
+      [attr.aria-label]="unread() > 0 ? 'Notifications, ' + unread() + ' unread' : 'Notifications'" title="Notifications">
       <f-icon name="bell" [size]="22" />
       @if (unread() > 0) {
-        <span class="f-badge dot-badge">{{ unread() > 9 ? '9+' : unread() }}</span>
+        <span class="f-badge dot-badge" [class.is-bumping]="badgeBump()" (animationend)="badgeBump.set(false)" aria-hidden="true">{{ unreadLabel() }}</span>
       }
     </a>
 
@@ -155,6 +156,9 @@
           </a>
           <a class="f-menu__item" role="menuitem" routerLink="/notifications" (click)="menuOpen.set(false)">
             <f-icon name="bell" [size]="18" /> Notifications
+            @if (unread() > 0) {
+              <span class="f-badge menu-count">{{ unreadLabel() }}</span>
+            }
           </a>
           <a class="f-menu__item" role="menuitem" routerLink="/saved" (click)="menuOpen.set(false)">
             <f-icon name="bookmark" [size]="18" /> Saved

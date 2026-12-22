@@ -199,6 +199,26 @@
   min-width: 20px;
 }
 
+.dot-badge.is-bumping {
+  animation: badge-bump 0.45s var(--ease);
+}
+
+@keyframes badge-bump {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+
+.menu-count {
+  margin-left: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot-badge.is-bumping {
+    animation: none;
+  }
+}
+
 .only-mobile { display: none; }
 
 .account { position: relative; }

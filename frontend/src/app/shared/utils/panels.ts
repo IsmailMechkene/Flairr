@@ -9,9 +9,19 @@ export function notificationIcon(type: string | null | undefined): string {
   const t = type ?? '';
   if (t.includes('like')) return 'heart';
   if (t.includes('comment') || t.includes('reply')) return 'comment';
+  if (t === 'follow_accepted') return 'user-check';
   if (t.includes('follow')) return 'user-plus';
   if (t.includes('message')) return 'message';
   return 'bell';
+}
+
+/** Where a notification row in a side panel leads. */
+function notificationLink(type: string, flurrId: string | null, actorId: string | null): any[] | string {
+  if (type === 'message') return '/messages';
+  if (type === 'follow_request') return '/friends';
+  if (flurrId) return ['/flurr', flurrId];
+  if (actorId) return ['/profile', actorId];
+  return '/notifications';
 }
 
 /** Latest notifications, with the actor embedded in the same query. */
@@ -35,7 +45,7 @@ export async function loadNotificationsPanel(uid: string, limit = 3): Promise<It
       withIcon: true,
       iconName: notificationIcon(n.type),
       withButton: false,
-      link: n.flurr_id ? ['/flurr', n.flurr_id] : n.actor_id ? ['/profile', n.actor_id] : '/notifications'
+      link: notificationLink(n.type, n.flurr_id, n.actor_id)
     };
   });
 }

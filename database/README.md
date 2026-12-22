@@ -19,6 +19,9 @@ Run these in order in the Supabase SQL editor:
    (`public` / `followers` / `private`) and the `saved_flurrs` table.
    **Then re-run `002_rls.sql`**, which holds the rules for both.
 
+6. `migrations/006_notifications_realtime.sql`: streams new notifications to
+   the app (bell badge and side popup). Safe to run at any time.
+
 For a brand-new database, `init.sql` already includes what 005 adds; running
 005 afterwards is harmless.
 

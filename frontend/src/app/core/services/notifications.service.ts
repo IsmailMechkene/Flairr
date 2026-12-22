@@ -1,288 +1,299 @@
-// ============================================
-// notifications.service.ts (FIXED - Properly fetches actor data)
-// ============================================
-import { Injectable } from '@angular/core';
-import { getSupabase } from '../supabase/supabase.client';
+import { Injectable, NgZone, inject } from '@angular/core';
+import { Router } from '@angular/router';
 import type { RealtimeChannel } from '@supabase/supabase-js';
-import { BehaviorSubject, Observable } from 'rxjs';
-import { environment } from '../../../environments/environment';
+import { BehaviorSubject, Subject } from 'rxjs';
+import { getSupabase } from '../supabase/supabase.client';
 import { Notification } from '../../shared/model/notification.type';
 
-// Simple notification from DB (without joins)
-export type DBNotification = {
-  notification_id: string;
-  user_id: string;
-  type: string;
-  content: string;
-  actor_id?: string;
-  flurr_id?: string;
-  created_at: string;
-  status?: 'unread' | 'read' | string | null;
-};
+const DEFAULT_AVATAR = 'assets/images/default-profile-picture.png';
+const SELECT = 'notification_id, type, content, actor_id, flurr_id, created_at, status, actor:actor_id(full_name, avatar_img)';
 
-@Injectable({ providedIn: 'root' })
-export class NotificationsService {
-    public supabase: any;
-    
-    private notificationsSubject = new BehaviorSubject<Notification[]>([]);
-    public notifications$ = this.notificationsSubject.asObservable();
-    
-    private unreadCountSubject = new BehaviorSubject<number>(0);
-    public unreadCount$ = this.unreadCountSubject.asObservable();
-
-    private realtimeChannel?: RealtimeChannel;
-
-    constructor() {
-        this.supabase = getSupabase();
-        try { (window as any).supabase = this.supabase; } catch {}
-    }
-    
-    async getUserId(): Promise<string | null> {
-        // getSession() reads the local session; getUser() would call the auth server every time.
-        const { data } = await this.supabase.auth.getSession();
-        return data.session?.user?.id ?? null;
-    }
-
-    /**
-     * Get icon URL based on notification type
-     */
-    private getIconUrl(type: string): string {
-    const iconMap: { [key: string]: string } = {
-        'like': 'assets/icons/panel/like.png',        
-        'comment': 'assets/icons/panel/comment.png',  
-        'follow': 'assets/icons/panel/follow.png',
-        'reply': 'assets/icons/panel/comment.png'     
-    };
-    
-    const iconPath = iconMap[type] || 'assets/icons/panel/notification.png';
-    
-    // Debug log to see what's being set
-    console.log(`Icon for type "${type}":`, iconPath);
-    
-    return iconPath;
+interface Actor {
+  full_name: string | null;
+  avatar_img: string | null;
 }
 
-    /**
-     * Fetch all notifications for the current user from Supabase
-     * FIXED: Fetches actor data separately like your friend's code
-     */
-    async fetchNotifications(): Promise<Notification[]> {
-        const userId = await this.getUserId();
-        if (!userId) {
-            console.warn('No user logged in');
-            return [];
-        }
+/**
+ * The signed-in user's notifications: the list, the unread count for the bell,
+ * and a live stream of new ones (for the side popup).
+ *
+ * The header calls subscribeToNotifications() once the user is known.
+ */
+@Injectable({ providedIn: 'root' })
+export class NotificationsService {
+  public supabase: any = getSupabase();
+  private zone = inject(NgZone);
+  private router = inject(Router);
 
-        try {
-            // Step 1: Get notifications (without join)
-            const { data: notifs, error } = await this.supabase
-                .from('notifications')
-                .select('notification_id, user_id, type, content, actor_id, flurr_id, created_at, status, actor:actor_id(full_name, avatar_img)')
-                .eq('user_id', userId)
-                .order('created_at', { ascending: false })
-                .limit(50);
+  private notificationsSubject = new BehaviorSubject<Notification[]>([]);
+  readonly notifications$ = this.notificationsSubject.asObservable();
 
-            if (error) {
-                console.error('fetchNotifications error:', error);
-                return [];
-            }
+  private unreadCountSubject = new BehaviorSubject<number>(0);
+  readonly unreadCount$ = this.unreadCountSubject.asObservable();
 
-            if (!notifs || notifs.length === 0) {
-                this.notificationsSubject.next([]);
-                this.updateUnreadCount([]);
-                return [];
-            }
+  /** Each notification that arrives while the app is open. */
+  private incomingSubject = new Subject<Notification>();
+  readonly incoming$ = this.incomingSubject.asObservable();
 
-            // Step 2: Fetch actor data for each notification
-            const notifications = await Promise.all(
-                notifs.map(async (n: any) => {
-                    let actorName = 'Someone';
-                    let actorAvatar = 'assets/images/default-profile-picture.png';
+  private channel?: RealtimeChannel;
+  private channelUserId: string | null = null;
+  private actorCache = new Map<string, Actor | null>();
 
-                    // Actor comes embedded in the query above (no per-row lookup).
-                    const actorRow = Array.isArray(n.actor) ? n.actor[0] : n.actor;
-                    if (actorRow) {
-                        actorName = actorRow.full_name || 'Someone';
-                        actorAvatar = actorRow.avatar_img || 'assets/images/default-profile-picture.png';
-                    }
+  /** The person whose chat is open on /messages: their messages arrive already read. */
+  private activeChatUserId: string | null = null;
 
-                    return {
-                        id: n.notification_id,
-                        name: actorName,
-                        profileUrl: actorAvatar,
-                        iconUrl: this.getIconUrl(n.type),
-                        action: n.content,
-                        date: n.created_at,
-                        status: n.status === 'read' ? 'read' : 'unread',
-                        flurrId: n.flurr_id,
-                        actorId: n.actor_id,
-                        type: n.type
-                    } as Notification;
-                })
-            );
+  async getUserId(): Promise<string | null> {
+    // getSession() reads the local session; getUser() would call the auth server every time.
+    const { data } = await this.supabase.auth.getSession();
+    return data.session?.user?.id ?? null;
+  }
 
-            this.notificationsSubject.next(notifications);
-            this.updateUnreadCount(notifications);
-            
-            return notifications;
-        } catch (err) {
-            console.error('fetchNotifications unexpected error:', err);
-            return [];
-        }
+  /** Latest 50 notifications, plus the exact unread count (which may be higher). */
+  async fetchNotifications(): Promise<Notification[]> {
+    const userId = await this.getUserId();
+    if (!userId) return [];
+
+    try {
+      const [{ data, error }, unread] = await Promise.all([
+        this.supabase
+          .from('notifications')
+          .select(SELECT)
+          .eq('user_id', userId)
+          .order('created_at', { ascending: false })
+          .limit(50),
+        this.getUnreadCount()
+      ]);
+
+      if (error) {
+        console.error('fetchNotifications error:', error);
+        return this.notificationsSubject.value;
+      }
+
+      const list = (data ?? []).map((row: any) => this.toNotification(row, row.actor));
+      this.notificationsSubject.next(list);
+      this.unreadCountSubject.next(unread);
+      return list;
+    } catch (err) {
+      console.error('fetchNotifications unexpected error:', err);
+      return this.notificationsSubject.value;
+    }
+  }
+
+  async getUnreadCount(): Promise<number> {
+    const userId = await this.getUserId();
+    if (!userId) return 0;
+
+    const { count, error } = await this.supabase
+      .from('notifications')
+      .select('notification_id', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .eq('status', 'unread');
+
+    if (error) {
+      console.error('getUnreadCount error:', error);
+      return this.unreadCountSubject.value;
+    }
+    return count ?? 0;
+  }
+
+  async markAsRead(notificationId: string): Promise<void> {
+    const target = this.notificationsSubject.value.find(n => n.id === notificationId);
+    if (target?.status === 'read') return;
+
+    const { error } = await this.supabase
+      .from('notifications')
+      .update({ status: 'read' })
+      .eq('notification_id', notificationId);
+
+    if (error) {
+      console.error('markAsRead error:', error);
+      return;
+    }
+    this.setRead(n => n.id === notificationId);
+  }
+
+  async markAllAsRead(): Promise<void> {
+    const userId = await this.getUserId();
+    if (!userId) return;
+
+    const { error } = await this.supabase
+      .from('notifications')
+      .update({ status: 'read' })
+      .eq('user_id', userId)
+      .eq('status', 'unread');
+
+    if (error) throw error;
+
+    this.notificationsSubject.next(this.notificationsSubject.value.map(n => ({ ...n, status: 'read' as const })));
+    this.unreadCountSubject.next(0);
+  }
+
+  /** Opening a chat reads the message notifications from that person. */
+  async markMessagesReadFrom(actorId: string): Promise<void> {
+    const userId = await this.getUserId();
+    if (!userId || !actorId) return;
+
+    const { error } = await this.supabase
+      .from('notifications')
+      .update({ status: 'read' })
+      .eq('user_id', userId)
+      .eq('actor_id', actorId)
+      .eq('type', 'message')
+      .eq('status', 'unread');
+
+    if (error) {
+      console.error('markMessagesReadFrom error:', error);
+      return;
+    }
+    // Rows past the first 50 aren't in the list, so recount from the database.
+    this.setRead(n => n.type === 'message' && n.actorId === actorId);
+    this.unreadCountSubject.next(await this.getUnreadCount());
+  }
+
+  async deleteNotification(notificationId: string): Promise<void> {
+    const { error } = await this.supabase
+      .from('notifications')
+      .delete()
+      .eq('notification_id', notificationId);
+
+    if (error) throw error;
+
+    const current = this.notificationsSubject.value;
+    const removed = current.find(n => n.id === notificationId);
+    this.notificationsSubject.next(current.filter(n => n.id !== notificationId));
+    if (removed?.status === 'unread') this.bumpUnread(-1);
+  }
+
+  /** Marks it read and goes to what it's about. */
+  open(n: Notification): void {
+    if (n.status === 'unread') this.markAsRead(n.id);
+
+    if (n.type === 'message' && n.actorId) {
+      this.router.navigate(['/messages'], {
+        state: { openConversation: { id: n.actorId, name: n.name, avatar: n.profileUrl } }
+      });
+    } else if (n.type === 'follow_request') {
+      this.router.navigate(['/friends'], { queryParams: { tab: 'requests' } });
+    } else if (n.flurrId) {
+      this.router.navigate(['/flurr', n.flurrId]);
+    } else if (n.actorId) {
+      this.router.navigate(['/profile', n.actorId]);
+    } else {
+      this.router.navigate(['/notifications']);
+    }
+  }
+
+  /** Called by the messages page as chats open and close. */
+  setActiveChat(userId: string | null): void {
+    this.activeChatUserId = userId;
+  }
+
+  /* ---------- realtime ---------- */
+
+  subscribeToNotifications(userId: string): void {
+    if (this.channel && this.channelUserId === userId) return;
+    this.unsubscribeFromNotifications();
+
+    this.channelUserId = userId;
+    let connected = false;
+    this.channel = this.supabase
+      .channel(`notifications:${userId}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
+        (payload: any) => this.zone.run(() => this.onInsert(payload.new))
+      )
+      .subscribe((status: string) => {
+        if (status !== 'SUBSCRIBED') return;
+        // After a dropped connection, catch up on anything missed meanwhile.
+        if (connected) this.zone.run(() => this.fetchNotifications());
+        connected = true;
+      });
+  }
+
+  unsubscribeFromNotifications(): void {
+    if (this.channel) {
+      this.supabase.removeChannel(this.channel);
+      this.channel = undefined;
+      this.channelUserId = null;
+    }
+  }
+
+  private async onInsert(row: any) {
+    if (!row?.notification_id) return;
+    if (this.notificationsSubject.value.some(n => n.id === row.notification_id)) return;
+
+    const actor = await this.loadActor(row.actor_id);
+    let n = this.toNotification(row, actor);
+
+    const inOpenChat =
+      n.type === 'message' &&
+      !!n.actorId &&
+      n.actorId === this.activeChatUserId &&
+      this.router.url.startsWith('/messages');
+
+    if (inOpenChat && n.status === 'unread') {
+      n = { ...n, status: 'read' };
+      this.supabase
+        .from('notifications')
+        .update({ status: 'read' })
+        .eq('notification_id', n.id)
+        .then(() => {}, () => {});
     }
 
-    /**
-     * Mark a notification as read
-     */
-    async markAsRead(notificationId: string): Promise<void> {
-        try {
-            const { error } = await this.supabase
-                .from('notifications')
-                .update({ status: 'read' })
-                .eq('notification_id', notificationId);
-
-            if (error) {
-                console.error('markAsRead error:', error);
-                return;
-            }
-
-            // Update local state
-            const current = this.notificationsSubject.value;
-            const updated = current.map(n => 
-                n.id === notificationId 
-                    ? { ...n, status: 'read' as const }
-                    : n
-            );
-            this.notificationsSubject.next(updated);
-            this.updateUnreadCount(updated);
-        } catch (err) {
-            console.error('markAsRead unexpected error:', err);
-        }
+    this.notificationsSubject.next([n, ...this.notificationsSubject.value]);
+    if (n.status === 'unread') {
+      this.bumpUnread(1);
+      this.incomingSubject.next(n);
     }
+  }
 
-    /**
-     * Mark all notifications as read
-     */
-    async markAllAsRead(): Promise<void> {
-        const userId = await this.getUserId();
-        if (!userId) return;
+  private async loadActor(actorId: string | null): Promise<Actor | null> {
+    if (!actorId) return null;
+    if (this.actorCache.has(actorId)) return this.actorCache.get(actorId) ?? null;
 
-        try {
-            const { error } = await this.supabase
-                .from('notifications')
-                .update({ status: 'read' })
-                .eq('user_id', userId)
-                .eq('status', 'unread');
+    const { data } = await this.supabase
+      .from('users')
+      .select('full_name, avatar_img')
+      .eq('user_id', actorId)
+      .maybeSingle();
 
-            if (error) {
-                console.error('markAllAsRead error:', error);
-                return;
-            }
+    this.actorCache.set(actorId, data ?? null);
+    return data ?? null;
+  }
 
-            // Refresh notifications
-            await this.fetchNotifications();
-        } catch (err) {
-            console.error('markAllAsRead unexpected error:', err);
-        }
-    }
+  /* ---------- helpers ---------- */
 
-    /**
-     * Delete a notification
-     */
-    async deleteNotification(notificationId: string): Promise<void> {
-        try {
-            const { error } = await this.supabase
-                .from('notifications')
-                .delete()
-                .eq('notification_id', notificationId);
+  private toNotification(row: any, actorRaw: any): Notification {
+    const actor: Actor | null = Array.isArray(actorRaw) ? actorRaw[0] : actorRaw;
+    return {
+      id: row.notification_id,
+      name: actor?.full_name || 'Someone',
+      profileUrl: actor?.avatar_img || DEFAULT_AVATAR,
+      action: row.content ?? '',
+      date: row.created_at,
+      status: row.status === 'read' ? 'read' : 'unread',
+      flurrId: row.flurr_id ?? undefined,
+      actorId: row.actor_id ?? undefined,
+      type: row.type
+    };
+  }
 
-            if (error) {
-                console.error('deleteNotification error:', error);
-                return;
-            }
+  private setRead(match: (n: Notification) => boolean) {
+    let changed = 0;
+    const next = this.notificationsSubject.value.map(n => {
+      if (n.status === 'unread' && match(n)) {
+        changed++;
+        return { ...n, status: 'read' as const };
+      }
+      return n;
+    });
+    if (!changed) return;
+    this.notificationsSubject.next(next);
+    this.bumpUnread(-changed);
+  }
 
-            // Update local state
-            const current = this.notificationsSubject.value;
-            const updated = current.filter(n => n.id !== notificationId);
-            this.notificationsSubject.next(updated);
-            this.updateUnreadCount(updated);
-        } catch (err) {
-            console.error('deleteNotification unexpected error:', err);
-        }
-    }
-
-    /**
-     * Subscribe to real-time notifications
-     */
-    subscribeToNotifications(userId: string): RealtimeChannel {
-        // Unsubscribe from previous channel if exists
-        if (this.realtimeChannel) {
-            this.realtimeChannel.unsubscribe();
-        }
-
-        this.realtimeChannel = this.supabase
-            .channel('notifications')
-            .on(
-                'postgres_changes',
-                {
-                    event: 'INSERT',
-                    schema: 'public',
-                    table: 'notifications',
-                    filter: `user_id=eq.${userId}`
-                },
-                async (payload: any) => {
-                    console.log('New notification received:', payload);
-                    // Refresh notifications when a new one arrives
-                    await this.fetchNotifications();
-                }
-            )
-            .subscribe();
-
-        if (!this.realtimeChannel) throw new Error('Realtime channel not initialized');
-        return this.realtimeChannel;
-    }
-
-    /**
-     * Unsubscribe from real-time notifications
-     */
-    unsubscribeFromNotifications(): void {
-        if (this.realtimeChannel) {
-            this.realtimeChannel.unsubscribe();
-            this.realtimeChannel = undefined;
-        }
-    }
-
-    /**
-     * Update the unread count based on current notifications
-     */
-    private updateUnreadCount(notifications: Notification[]): void {
-        const unreadCount = notifications.filter(n => n.status === 'unread').length;
-        this.unreadCountSubject.next(unreadCount);
-    }
-
-    /**
-     * Get unread count from database
-     */
-    async getUnreadCount(): Promise<number> {
-        const userId = await this.getUserId();
-        if (!userId) return 0;
-
-        try {
-            const { count, error } = await this.supabase
-                .from('notifications')
-                .select('*', { count: 'exact', head: true })
-                .eq('user_id', userId)
-                .eq('status', 'unread');
-
-            if (error) {
-                console.error('getUnreadCount error:', error);
-                return 0;
-            }
-
-            return count ?? 0;
-        } catch (err) {
-            console.error('getUnreadCount unexpected error:', err);
-            return 0;
-        }
-    }
+  private bumpUnread(delta: number) {
+    this.unreadCountSubject.next(Math.max(0, this.unreadCountSubject.value + delta));
+  }
 }

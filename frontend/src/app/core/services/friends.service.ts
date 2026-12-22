@@ -2,6 +2,7 @@ import { Injectable, signal } from "@angular/core";
 import { FriendsProfile } from '../../shared/model/friends-profile.type';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { SupabaseService } from '../../core/services/supabase.service';
+import { notify } from '../../shared/utils/notify';
 import { UserService } from './user.service';
 
 @Injectable({ providedIn: 'root' })
@@ -136,6 +137,8 @@ export class FriendsService {
         throw error;
       }
 
+      notify({ to: targetUserId, from: me, type: 'follow_request', content: 'wants to follow you' });
+
       this.suggestionsSig.update(list =>
         list.filter(u => u.id !== targetUserId)
       );
@@ -209,6 +212,8 @@ export class FriendsService {
         this.errorSig.set(error.message);
         throw error;
       }
+
+      notify({ to: requesterId, from: me, type: 'follow_accepted', content: 'accepted your follow request' });
 
       await this.refreshCurrentUserRelationshipState(me);
 

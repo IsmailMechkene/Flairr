@@ -59,6 +59,9 @@ export class FlurrHeaderComponent implements OnInit {
   firstName = computed(() => (this.user()?.fullName || '').split(' ')[0] || 'You');
 
   unread = signal(0);
+  /** Replays the badge's pop when the count goes up. */
+  badgeBump = signal(false);
+  unreadLabel = computed(() => (this.unread() > 9 ? '9+' : String(this.unread())));
   menuOpen = signal(false);
   createOpen = signal(false);
 
@@ -100,7 +103,14 @@ export class FlurrHeaderComponent implements OnInit {
   private async watchNotifications() {
     this.notifications.unreadCount$
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(n => this.unread.set(n));
+      .subscribe(n => {
+        const grew = n > this.unread();
+        this.unread.set(n);
+        if (grew && typeof requestAnimationFrame !== 'undefined') {
+          this.badgeBump.set(false);
+          requestAnimationFrame(() => this.badgeBump.set(true));
+        }
+      });
 
     try {
       await this.notifications.fetchNotifications();

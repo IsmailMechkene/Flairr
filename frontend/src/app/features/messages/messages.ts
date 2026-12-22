@@ -6,6 +6,7 @@ import { ContactsList } from '../../shared/components/contacts-list/contacts-lis
 import { ChatView } from '../../shared/components/chat-view/chat-view';
 import { NewMessageDialogComponent } from '../../shared/components/new-message-dialog/new-message-dialog';
 import { MessagingService } from '../../core/services/messaging.service';
+import { NotificationsService } from '../../core/services/notifications.service';
 import { Contact } from '../../shared/model/messaging.models';
 import { Icon } from '../../shared/ui/icon';
 import { ToastService } from '../../shared/ui/toast';
@@ -19,6 +20,7 @@ import { ToastService } from '../../shared/ui/toast';
 })
 export class Messages implements OnInit {
   private messaging = inject(MessagingService);
+  private notifications = inject(NotificationsService);
   private toast = inject(ToastService);
   private router = inject(Router);
   private destroyRef = inject(DestroyRef);
@@ -108,10 +110,13 @@ export class Messages implements OnInit {
     this.selectedThread = { ...contact, conversationId, unreadCount: 0 };
     this.contacts = this.contacts.map(c => (c.conversationId === conversationId ? { ...c, unreadCount: 0 } : c));
     this.messaging.markConversationAsRead(conversationId).catch(() => {});
+    this.notifications.setActiveChat(contact.id);
+    this.notifications.markMessagesReadFrom(contact.id);
   }
 
   closeThread() {
     this.selectedThread = null;
+    this.notifications.setActiveChat(null);
   }
 
   /** Keep the list preview in step with what was just sent in the open chat. */

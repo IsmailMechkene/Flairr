@@ -34,6 +34,7 @@ import { FeedEventsService } from '../../../../core/services/feed-events.service
 import { TimeAgoPipe } from '../../../pipes/time-ago.pipe';
 import { addRootComment, loadCommentThread } from '../../../utils/comment-thread';
 import { Icon } from '../../../ui/icon';
+import { notify } from '../../../utils/notify';
 import { ToastService } from '../../../ui/toast';
 
 @Component({
@@ -362,11 +363,8 @@ export class Post implements OnInit {
           .insert([{ user_id: uid, flurr_id: flurrId, is_liked: true, comment_id: null, acted_at: new Date().toISOString() }]);
         if (error) {
           rollback();
-        } else if (this.posterId && this.posterId !== uid) {
-          supabase
-            .from('notifications')
-            .insert([{ user_id: this.posterId, actor_id: uid, flurr_id: flurrId, type: 'like', content: 'liked your post', created_at: new Date().toISOString() }])
-            .then(() => {}, () => {});
+        } else {
+          notify({ to: this.posterId, from: uid, type: 'like', content: 'liked your post', flurrId });
         }
       }
     } catch (err) {

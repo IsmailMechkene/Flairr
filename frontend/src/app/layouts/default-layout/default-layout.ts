@@ -10,10 +10,11 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FlurrHeaderComponent } from '../../shared/components/flurr-header/flurr-header';
 import { ToastHost } from '../../shared/ui/toast';
+import { NotificationPopups } from '../../shared/components/notification-popups/notification-popups';
 
 @Component({
   selector: 'app-default-layout',
-  imports: [RouterOutlet, FlurrHeaderComponent, ToastHost],
+  imports: [RouterOutlet, FlurrHeaderComponent, ToastHost, NotificationPopups],
   templateUrl: './default-layout.html',
   styleUrl: './default-layout.css'
 })

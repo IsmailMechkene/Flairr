@@ -70,11 +70,8 @@ export class NotificationsContainer {
     this.openMenuId.set(null);
   }
 
-  async onNotificationClick(n: Notification) {
-    if (n.status === 'unread') this.notificationsService.markAsRead(n.id);
-
-    if (n.flurrId) this.router.navigate(['/flurr', n.flurrId]);
-    else if (n.actorId) this.router.navigate(['/profile', n.actorId]);
+  onNotificationClick(n: Notification) {
+    this.notificationsService.open(n);
   }
 
   openProfile(ev: Event, n: Notification) {

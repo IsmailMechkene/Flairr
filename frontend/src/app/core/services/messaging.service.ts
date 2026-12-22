@@ -5,12 +5,15 @@ import { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { Contact, DbMessageRow, DbUserRow, Message } from '../../shared/model/messaging.models';
 import { SupabaseService } from './supabase.service';
 import { selectIn } from '../../shared/utils/supabase-batch';
+import { notify } from '../../shared/utils/notify';
 
 @Injectable({ providedIn: 'root' })
 export class MessagingService implements OnDestroy {
     private supabase: SupabaseClient;
     private channels = new Map<string, RealtimeChannel>();
     private userCache = new Map<string, DbUserRow | null>();
+    /** conversation id -> the other participant, for message notifications */
+    private recipientCache = new Map<string, string | null>();
 
     private subscribeRetryDelay = 2000;
     private channelRetryCount = new Map<string, number>();
@@ -488,6 +491,8 @@ export class MessagingService implements OnDestroy {
 
         if (error) throw error;
 
+        this.notifyRecipient(conversationId, currentUserId, data.id);
+
         const userRow = await this.fetchUserCached(currentUserId);
         return {
             id: data.id,
@@ -499,6 +504,23 @@ export class MessagingService implements OnDestroy {
             from: 'me',
             avatar: userRow?.avatar_img ?? undefined
         };
+    }
+
+    private async notifyRecipient(conversationId: string, me: string, messageId: string) {
+        let to = this.recipientCache.get(conversationId);
+        if (to === undefined) {
+            const { data } = await this.supabase
+                .from('participants')
+                .select('user_id, other_user_id')
+                .eq('conversation_id', conversationId);
+            const rows = (data ?? []) as { user_id: string; other_user_id: string | null }[];
+            to =
+                rows.find(r => r.user_id !== me)?.user_id ??
+                rows.find(r => r.user_id === me)?.other_user_id ??
+                null;
+            this.recipientCache.set(conversationId, to);
+        }
+        notify({ to, from: me, type: 'message', content: 'sent you a message', messageId });
     }
 
     private async handleDatabaseChange(

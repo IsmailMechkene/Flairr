@@ -1,0 +1,25 @@
+<section class="stack" aria-label="New notifications" aria-live="polite">
+  @for (p of popups(); track p.key) {
+    <div class="card">
+      <button type="button" class="body" (click)="open(p)">
+        <span class="media">
+          <img [src]="p.n.profileUrl || fallback" alt="" (error)="onImgError($event)" />
+          <span [class]="'badge badge--' + p.icon">
+            <f-icon [name]="p.icon" [size]="11" [stroke]="2.4" [filled]="p.icon === 'heart'" />
+          </span>
+        </span>
+        <span class="text">
+          <span class="line"><strong>{{ p.n.name }}</strong> {{ text(p) }}</span>
+          <span class="when">now</span>
+        </span>
+      </button>
+
+      <button type="button" class="close" aria-label="Dismiss notification" (click)="dismiss(p.key)">
+        <f-icon name="x" [size]="16" />
+      </button>
+
+      <!-- When this bar runs out the card closes. Hover or focus pauses it. -->
+      <span class="timer" (animationend)="dismiss(p.key)"></span>
+    </div>
+  }
+</section>
