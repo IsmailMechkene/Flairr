@@ -61,8 +61,9 @@
             </div>
             <div class="f-field">
               <label class="f-label" for="birthdate">Birthdate</label>
-              <input id="birthdate" name="birthdate" type="date" class="f-control" [(ngModel)]="model.birthdate" #birthRef="ngModel"
-                required [max]="maxBirthdate" [class.is-invalid]="birthRef.invalid && (birthRef.touched || f.submitted)" />
+              <f-date-picker inputId="birthdate" name="birthdate" [(ngModel)]="model.birthdate" #birthRef="ngModel" required
+                [max]="maxBirthdate" startView="years" placeholder="Select…" label="Birthdate"
+                [invalid]="!!(birthRef.invalid && (birthRef.touched || f.submitted))" />
             </div>
           </div>
 

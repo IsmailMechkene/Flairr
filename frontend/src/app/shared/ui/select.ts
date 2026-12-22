@@ -64,7 +64,7 @@ let nextId = 0;
       [disabled]="disabled()"
       (click)="toggle()"
       (keydown)="onTriggerKeydown($event)"
-      (blur)="onTouched()"
+      (blur)="!open() && onTouched()"
     >
       @if (icon() || selected()?.icon) {
         <f-icon class="lead" [name]="(icon() || selected()?.icon)!" [size]="variant() === 'chip' ? 14 : 18" />
@@ -339,6 +339,8 @@ export class Select implements ControlValueAccessor {
   close(refocus = false) {
     if (!this.open()) return;
     this.open.set(false);
+    // Touched once the panel closes, not when focus moves into its search box.
+    this.onTouched();
     if (refocus) this.trigger().nativeElement.focus();
   }
 

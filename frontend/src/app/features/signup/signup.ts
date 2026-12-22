@@ -7,11 +7,12 @@ import { userSignUp } from '../../shared/model/user-signup.type';
 import { AuthBrand } from '../auth-shared/auth-brand';
 import { Icon } from '../../shared/ui/icon';
 import { Select, SelectOption } from '../../shared/ui/select';
+import { DatePicker } from '../../shared/ui/date-picker';
 
 @Component({
   selector: 'app-signup',
   standalone: true,
-  imports: [FormsModule, RouterLink, AuthBrand, Icon, Select],
+  imports: [FormsModule, RouterLink, AuthBrand, Icon, Select, DatePicker],
   templateUrl: './signup.html',
   styleUrls: ['../auth-shared/auth.css', './signup.css']
 })
