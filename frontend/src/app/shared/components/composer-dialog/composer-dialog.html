@@ -15,37 +15,24 @@
           <span class="f-chip"><f-icon name="spaces" [size]="12" /> {{ data.spaceName || 'Space' }}</span>
         } @else {
           <div class="pickers">
-          <div class="audience-wrap">
-            <button type="button" class="audience" aria-haspopup="listbox" [attr.aria-expanded]="audienceOpen"
-              [attr.aria-label]="'Who can see this: ' + audience.label" (click)="audienceOpen = !audienceOpen">
-              <f-icon [name]="audience.icon" [size]="14" />
-              {{ audience.label }}
-              <f-icon name="chevron-down" [size]="13" />
-            </button>
-            @if (audienceOpen) {
-              <div class="f-menu audience-menu" role="listbox" aria-label="Who can see this">
-                @for (o of visibilityOptions; track o.value) {
-                  <button type="button" role="option" class="f-menu__item" [class.is-active]="o.value === visibility"
-                    [attr.aria-selected]="o.value === visibility" (click)="setVisibility(o.value)">
-                    <span class="aud-icon"><f-icon [name]="o.icon" [size]="16" /></span>
-                    <span class="aud-text"><strong>{{ o.label }}</strong><small>{{ o.hint }}</small></span>
-                    @if (o.value === visibility) { <f-icon name="check" [size]="16" class="aud-check" /> }
-                  </button>
-                }
-              </div>
-            }
-          </div>
-          <label class="journey-pick">
-            <f-icon name="route" [size]="14" />
-            <span class="sr-only">Journey</span>
-            <select #journeySelect name="journey" [value]="journeyId ?? ''" (change)="onJourneyChange(journeySelect)">
-              <option value="">No journey</option>
-              @for (j of journeys; track j.journey_id) {
-                <option [value]="j.journey_id" [selected]="j.journey_id === journeyId">{{ j.journey_name }}</option>
-              }
-              <option value="__new">+ New journey…</option>
-            </select>
-          </label>
+            <f-select
+              variant="chip"
+              [label]="'Who can see this: ' + audience.label"
+              [options]="audienceOptions"
+              [value]="visibility"
+              (valueChange)="setVisibility($event)"
+              [panelWidth]="280"
+            />
+            <f-select
+              variant="chip"
+              tone="soft"
+              icon="route"
+              label="Journey"
+              [options]="journeyOptions"
+              [value]="journeyId ?? ''"
+              (valueChange)="onJourneyChange($event)"
+              (action)="newJourney()"
+            />
           </div>
         }
       </div>

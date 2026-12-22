@@ -55,13 +55,9 @@
           <div class="row-2">
             <div class="f-field">
               <label class="f-label" for="country">Country</label>
-              <select id="country" name="country" class="f-control" [(ngModel)]="model.country" #countryRef="ngModel" required
-                [class.is-invalid]="countryRef.invalid && (countryRef.touched || f.submitted)">
-                <option value="" disabled>Select…</option>
-                @for (c of countries; track c) {
-                  <option [value]="c">{{ c }}</option>
-                }
-              </select>
+              <f-select inputId="country" name="country" [(ngModel)]="model.country" #countryRef="ngModel" required
+                [options]="countryOptions" placeholder="Select…" [searchable]="true" searchPlaceholder="Search countries"
+                [invalid]="!!(countryRef.invalid && (countryRef.touched || f.submitted))" />
             </div>
             <div class="f-field">
               <label class="f-label" for="birthdate">Birthdate</label>

@@ -9,6 +9,7 @@ import { JourneysService, JourneyRow } from '../../../core/services/journeys.ser
 import { FeedEventsService } from '../../../core/services/feed-events.service';
 import { JourneyCreationCardDialog, JourneyDialogResult } from '../journey-creation-card/journey-creation-card';
 import { Icon } from '../../ui/icon';
+import { Select, SelectOption } from '../../ui/select';
 import { ToastService } from '../../ui/toast';
 import { flairrDialog } from '../../ui/dialog-config';
 import { VISIBILITY_OPTIONS, Visibility, visibilityOption } from '../../utils/visibility';
@@ -44,7 +45,7 @@ const MAX_FILE_BYTES = 50 * 1024 * 1024;
 @Component({
   selector: 'app-composer-dialog',
   standalone: true,
-  imports: [FormsModule, MatDialogModule, Icon],
+  imports: [FormsModule, MatDialogModule, Icon, Select],
   templateUrl: './composer-dialog.html',
   styleUrls: ['./composer-dialog.css']
 })
@@ -62,12 +63,11 @@ export class ComposerDialog implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('fileInput') fileInput?: ElementRef<HTMLInputElement>;
 
   readonly maxChars = MAX_CHARS;
-  readonly visibilityOptions = VISIBILITY_OPTIONS;
+  readonly audienceOptions: SelectOption[] = VISIBILITY_OPTIONS.map(o => ({ value: o.value, label: o.label, icon: o.icon, hint: o.hint }));
 
   /** Last audience used, so a private journal stays private by default. */
   visibility: Visibility = this.data.edit?.visibility ?? ((typeof localStorage !== 'undefined' && (localStorage.getItem('flairr.visibility') as Visibility)) || 'public');
   private originalVisibility: Visibility | undefined = this.data.edit?.visibility;
-  audienceOpen = false;
   readonly fallback = 'assets/images/default-profile-picture.png';
 
   content = this.data.edit?.content ?? '';
@@ -77,6 +77,7 @@ export class ComposerDialog implements OnInit, AfterViewInit, OnDestroy {
   private editType = this.data.edit?.type;
   loadingEdit = false;
   journeys: JourneyRow[] = [];
+  journeyOptions: SelectOption[] = this.buildJourneyOptions();
   attachments: Attachment[] = [];
   dragging = false;
   submitting = false;
@@ -138,6 +139,7 @@ export class ComposerDialog implements OnInit, AfterViewInit, OnDestroy {
 
     if (!this.inSpace) {
       this.journeys = await this.journeysService.getCurrentUserJourneys().catch(() => []);
+      this.journeyOptions = this.buildJourneyOptions();
     }
   }
 
@@ -156,32 +158,37 @@ export class ComposerDialog implements OnInit, AfterViewInit, OnDestroy {
 
   /* ---------- journeys ---------- */
 
-  onJourneyChange(select: HTMLSelectElement) {
-    const value = select.value;
-    if (value === '__new') {
-      // Put the select back, then open the journey dialog on top.
-      select.value = this.journeyId ?? '';
-      this.dialog
-        .open<JourneyCreationCardDialog, unknown, JourneyDialogResult>(JourneyCreationCardDialog, flairrDialog(460))
-        .afterClosed()
-        .subscribe(async res => {
-          if (res?.action !== 'created') return;
-          this.journeys = await this.journeysService.getCurrentUserJourneys().catch(() => this.journeys);
-          this.journeyId = res.journeyId;
-          setTimeout(() => (select.value = res.journeyId));
-        });
-      return;
-    }
+  private buildJourneyOptions(): SelectOption[] {
+    return [
+      { value: '', label: 'No journey' },
+      ...this.journeys.map(j => ({ value: j.journey_id, label: j.journey_name })),
+      { value: '__new', label: 'New journey…', icon: 'plus', action: true }
+    ];
+  }
+
+  onJourneyChange(value: string | null) {
     this.journeyId = value || null;
+  }
+
+  /** "New journey…": create one on top, then select it. */
+  newJourney() {
+    this.dialog
+      .open<JourneyCreationCardDialog, unknown, JourneyDialogResult>(JourneyCreationCardDialog, flairrDialog(460))
+      .afterClosed()
+      .subscribe(async res => {
+        if (res?.action !== 'created') return;
+        this.journeys = await this.journeysService.getCurrentUserJourneys().catch(() => this.journeys);
+        this.journeyOptions = this.buildJourneyOptions();
+        this.journeyId = res.journeyId;
+      });
   }
 
   get audience() {
     return visibilityOption(this.visibility);
   }
 
-  setVisibility(v: Visibility) {
-    this.visibility = v;
-    this.audienceOpen = false;
+  setVisibility(v: string | null) {
+    if (v) this.visibility = v as Visibility;
   }
 
   /* ---------- media ---------- */
