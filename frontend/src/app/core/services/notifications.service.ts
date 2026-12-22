@@ -6,7 +6,7 @@ import { getSupabase } from '../supabase/supabase.client';
 import { Notification } from '../../shared/model/notification.type';
 
 const DEFAULT_AVATAR = 'assets/images/default-profile-picture.png';
-const SELECT = 'notification_id, type, content, actor_id, flurr_id, created_at, status, actor:actor_id(full_name, avatar_img)';
+const SELECT = 'notification_id, type, content, actor_id, flurr_id, created_at, read_at, actor:actor_id(full_name, avatar_img)';
 
 interface Actor {
   full_name: string | null;
@@ -87,7 +87,7 @@ export class NotificationsService {
       .from('notifications')
       .select('notification_id', { count: 'exact', head: true })
       .eq('user_id', userId)
-      .eq('status', 'unread');
+      .is('read_at', null);
 
     if (error) {
       console.error('getUnreadCount error:', error);
@@ -102,7 +102,7 @@ export class NotificationsService {
 
     const { error } = await this.supabase
       .from('notifications')
-      .update({ status: 'read' })
+      .update({ read_at: new Date().toISOString() })
       .eq('notification_id', notificationId);
 
     if (error) {
@@ -118,9 +118,9 @@ export class NotificationsService {
 
     const { error } = await this.supabase
       .from('notifications')
-      .update({ status: 'read' })
+      .update({ read_at: new Date().toISOString() })
       .eq('user_id', userId)
-      .eq('status', 'unread');
+      .is('read_at', null);
 
     if (error) throw error;
 
@@ -135,11 +135,11 @@ export class NotificationsService {
 
     const { error } = await this.supabase
       .from('notifications')
-      .update({ status: 'read' })
+      .update({ read_at: new Date().toISOString() })
       .eq('user_id', userId)
       .eq('actor_id', actorId)
       .eq('type', 'message')
-      .eq('status', 'unread');
+      .is('read_at', null);
 
     if (error) {
       console.error('markMessagesReadFrom error:', error);
@@ -236,7 +236,7 @@ export class NotificationsService {
       n = { ...n, status: 'read' };
       this.supabase
         .from('notifications')
-        .update({ status: 'read' })
+        .update({ read_at: new Date().toISOString() })
         .eq('notification_id', n.id)
         .then(() => {}, () => {});
     }
@@ -272,7 +272,7 @@ export class NotificationsService {
       profileUrl: actor?.avatar_img || DEFAULT_AVATAR,
       action: row.content ?? '',
       date: row.created_at,
-      status: row.status === 'read' ? 'read' : 'unread',
+      status: row.read_at ? 'read' : 'unread',
       flurrId: row.flurr_id ?? undefined,
       actorId: row.actor_id ?? undefined,
       type: row.type

@@ -207,21 +207,17 @@ CREATE TABLE IF NOT EXISTS conversation_reads (
 
 CREATE TABLE IF NOT EXISTS notifications (
   notification_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  
+
   user_id uuid NOT NULL,          -- who receives the notification
   actor_id uuid,                  -- who triggered it (nullable)
-  
-  type text NOT NULL,             -- e.g., 'like', 'comment', 'follow', 'request_accepted', 'message'
-  content text,                   -- short text like "John liked your flurr"
-  
-  flurr_id uuid,                  -- optional (for like/comment)
-  comment_id uuid,                -- optional (linked comment)
-  request_id uuid,                -- optional (follow request)
-  message_id uuid,                -- optional (message notif)
-  
-  status text DEFAULT 'unread',   -- 'unread' or 'read'
-  
+
+  type text NOT NULL,             -- 'like', 'comment', 'reply', 'message', 'follow_request', 'follow_accepted'
+  content text,                   -- shown after the actor's name, e.g. "liked your post"
+
+  flurr_id uuid,                  -- optional: the post it is about
+
   created_at timestamptz DEFAULT now(),
+  read_at timestamptz,            -- NULL while unread
 
   -- Foreign keys
   CONSTRAINT fk_notifications_user
@@ -231,16 +227,7 @@ CREATE TABLE IF NOT EXISTS notifications (
     FOREIGN KEY (actor_id) REFERENCES users(user_id) ON DELETE SET NULL,
 
   CONSTRAINT fk_notifications_flurr
-    FOREIGN KEY (flurr_id) REFERENCES flurrs(flurr_id) ON DELETE SET NULL,
-
-  CONSTRAINT fk_notifications_comment
-    FOREIGN KEY (comment_id) REFERENCES comments(comment_id) ON DELETE SET NULL,
-
-  CONSTRAINT fk_notifications_request
-    FOREIGN KEY (request_id) REFERENCES request_follow(id) ON DELETE SET NULL,
-
-  CONSTRAINT fk_notifications_message
-    FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE SET NULL
+    FOREIGN KEY (flurr_id) REFERENCES flurrs(flurr_id) ON DELETE SET NULL
 );
 
 -- Saved posts (bookmarks)

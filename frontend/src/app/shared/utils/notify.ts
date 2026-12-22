@@ -18,7 +18,6 @@ export interface NotifyInput {
   /** Shown after the actor's name, e.g. "commented on your post". */
   content: string;
   flurrId?: string | null;
-  messageId?: string | null;
 }
 
 /**
@@ -37,8 +36,6 @@ export function notify(input: NotifyInput): void {
         type: input.type,
         content: input.content,
         flurr_id: input.flurrId ?? null,
-        message_id: input.messageId ?? null,
-        status: 'unread',
         created_at: new Date().toISOString()
       }
     ])

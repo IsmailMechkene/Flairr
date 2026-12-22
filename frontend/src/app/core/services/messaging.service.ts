@@ -491,7 +491,7 @@ export class MessagingService implements OnDestroy {
 
         if (error) throw error;
 
-        this.notifyRecipient(conversationId, currentUserId, data.id);
+        this.notifyRecipient(conversationId, currentUserId);
 
         const userRow = await this.fetchUserCached(currentUserId);
         return {
@@ -506,7 +506,7 @@ export class MessagingService implements OnDestroy {
         };
     }
 
-    private async notifyRecipient(conversationId: string, me: string, messageId: string) {
+    private async notifyRecipient(conversationId: string, me: string) {
         let to = this.recipientCache.get(conversationId);
         if (to === undefined) {
             const { data } = await this.supabase
@@ -520,7 +520,7 @@ export class MessagingService implements OnDestroy {
                 null;
             this.recipientCache.set(conversationId, to);
         }
-        notify({ to, from: me, type: 'message', content: 'sent you a message', messageId });
+        notify({ to, from: me, type: 'message', content: 'sent you a message' });
     }
 
     private async handleDatabaseChange(

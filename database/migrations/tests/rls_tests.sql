@@ -161,7 +161,7 @@ SELECT t('notifications: sender cannot read recipients inbox', :A,
 SELECT t('notifications: recipient reads own', :B,
   'select count(*)::text from notifications', '1');
 SELECT t('notifications: recipient marks read', :B,
-  $q$with x as (update notifications set status='read' returning 1) select count(*)::text from x$q$, '1');
+  $q$with x as (update notifications set read_at=now() returning 1) select count(*)::text from x$q$, '1');
 
 -- 8. Spaces
 SELECT t('spaces: create as owner', :A,
